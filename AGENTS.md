@@ -2,6 +2,8 @@
 
 Read this file, README.md, and docs/architecture/database.md before making changes.
 Work within the approved phase and obtain explicit approval before advancing.
+Commit and push verified phase changes exclusively to develop. Confirm the active branch first.
+Preserve main and its history. Never force-push.
 Before edits, identify affected files, decisions, dependencies, and risks.
 Document only commands and features that have been verified.
 

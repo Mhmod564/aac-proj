@@ -1,0 +1,322 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Locale {
+  ar
+  he
+  en
+}
+
+enum Role {
+  AAC_USER
+  CAREGIVER
+  THERAPIST
+  ADMIN
+}
+
+enum GrantLevel {
+  VIEW
+  EDIT
+}
+
+enum Direction {
+  LTR
+  RTL
+}
+
+enum Theme {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+model User {
+  id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile           UserProfile?
+  preferences       UserPreference?
+  roles             UserRole[]
+  boards            CommunicationBoard[]
+  categories        Category[]
+  entries           VocabularyEntry[]
+  pictograms        Pictogram[]
+  phrases           Phrase[]
+  favorites         Favorite[]
+  operations        MutationReceipt[]    @relation("OperationActor")
+  subjectOperations MutationReceipt[]    @relation("OperationSubject")
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("users")
+}
+
+model UserProfile {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @unique @map("user_id") @db.Uuid
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  displayName String   @map("display_name") @db.VarChar(120)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("user_profiles")
+}
+
+model UserPreference {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String   @unique @map("user_id") @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  uiLocale     Locale   @map("ui_locale")
+  speechLocale Locale   @map("speech_locale")
+  theme        Theme    @default(SYSTEM)
+  highContrast Boolean  @default(false) @map("high_contrast")
+  textScale    Float    @default(1) @map("text_scale")
+  symbolScale  Float    @default(1) @map("symbol_scale")
+  speechRate   Float    @default(1) @map("speech_rate")
+  speechPitch  Float    @default(1) @map("speech_pitch")
+  speechVolume Float    @default(1) @map("speech_volume")
+  revision     Int      @default(1)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("user_preferences")
+}
+
+model UserRole {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String      @map("user_id") @db.Uuid
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  role           Role
+  disabledAt     DateTime?   @map("disabled_at") @db.Timestamptz(3)
+  subjectGrants  CareGrant[] @relation("GrantSubject")
+  delegateGrants CareGrant[] @relation("GrantDelegate")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([userId, role])
+  @@map("user_roles")
+}
+
+model CareGrant {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectId    String     @map("subject_id") @db.Uuid
+  subjectRole  Role       @default(AAC_USER) @map("subject_role")
+  subject      UserRole   @relation("GrantSubject", fields: [subjectId, subjectRole], references: [userId, role], onDelete: Restrict, onUpdate: Restrict)
+  delegateId   String     @map("delegate_id") @db.Uuid
+  delegateRole Role       @map("delegate_role")
+  delegate     UserRole   @relation("GrantDelegate", fields: [delegateId, delegateRole], references: [userId, role], onDelete: Restrict, onUpdate: Restrict)
+  level        GrantLevel
+  acceptedAt   DateTime?  @map("accepted_at") @db.Timestamptz(3)
+  expiresAt    DateTime?  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime?  @map("revoked_at") @db.Timestamptz(3)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([delegateId, subjectId])
+  @@index([subjectId])
+  @@map("care_grants")
+}
+
+model CommunicationBoard {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String      @map("owner_id") @db.Uuid
+  owner     User        @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  title     String      @db.VarChar(160)
+  locale    Locale
+  direction Direction
+  rows      Int         @db.SmallInt
+  columns   Int         @db.SmallInt
+  revision  Int         @default(1)
+  items     BoardItem[]
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([id, rows, columns])
+  @@index([ownerId, updatedAt, id])
+  @@map("communication_boards")
+}
+
+model BoardItem {
+  id           String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  boardId      String             @map("board_id") @db.Uuid
+  boardRows    Int                @map("board_rows") @db.SmallInt
+  boardColumns Int                @map("board_columns") @db.SmallInt
+  board        CommunicationBoard @relation(fields: [boardId, boardRows, boardColumns], references: [id, rows, columns], onDelete: Cascade, onUpdate: Cascade)
+  row          Int                @db.SmallInt
+  column       Int                @db.SmallInt
+  entryId      String             @map("entry_id") @db.Uuid
+  entry        VocabularyEntry    @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt    DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([boardId, row, column], map: "board_item_slot")
+  @@index([entryId])
+  @@map("board_items")
+}
+
+model Category {
+  id           String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String?               @map("owner_id") @db.Uuid
+  owner        User?                 @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  translations CategoryTranslation[]
+  entries      CategoryEntry[]
+  createdAt    DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId])
+  @@map("categories")
+}
+
+model CategoryTranslation {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  locale     Locale
+  label      String   @db.VarChar(160)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([categoryId, locale])
+  @@index([locale, label])
+  @@map("category_translations")
+}
+
+model CategoryEntry {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  categoryId String          @map("category_id") @db.Uuid
+  category   Category        @relation(fields: [categoryId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  entryId    String          @map("entry_id") @db.Uuid
+  entry      VocabularyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([categoryId, entryId])
+  @@index([entryId])
+  @@map("category_entries")
+}
+
+model VocabularyEntry {
+  id           String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String?                 @map("owner_id") @db.Uuid
+  owner        User?                   @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pictogramId  String?                 @map("pictogram_id") @db.Uuid
+  pictogram    Pictogram?              @relation(fields: [pictogramId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  translations VocabularyTranslation[]
+  categories   CategoryEntry[]
+  items        BoardItem[]
+  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId])
+  @@index([pictogramId])
+  @@map("vocabulary_entries")
+}
+
+model VocabularyTranslation {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  entryId    String          @map("entry_id") @db.Uuid
+  entry      VocabularyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  locale     Locale
+  label      String          @db.VarChar(160)
+  spokenText String?         @map("spoken_text")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([entryId, locale])
+  @@index([locale, label])
+  @@map("vocabulary_translations")
+}
+
+model Pictogram {
+  id               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId          String?                @map("owner_id") @db.Uuid
+  owner            User?                  @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  source           String                 @db.VarChar(80)
+  externalId       String?                @map("external_id")
+  assetKey         String                 @map("asset_key")
+  sha256           String                 @db.VarChar(64)
+  creator          String
+  rightsHolder     String                 @map("rights_holder")
+  license          String
+  sourceUrl        String?                @map("source_url")
+  modificationNote String?                @map("modification_note")
+  translations     PictogramTranslation[]
+  entries          VocabularyEntry[]
+  favorites        Favorite[]
+  createdAt        DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId])
+  @@map("pictograms")
+}
+
+model PictogramTranslation {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pictogramId String    @map("pictogram_id") @db.Uuid
+  pictogram   Pictogram @relation(fields: [pictogramId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  locale      Locale
+  label       String    @db.VarChar(160)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([pictogramId, locale])
+  @@index([locale, label])
+  @@map("pictogram_translations")
+}
+
+model Phrase {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId   String     @map("owner_id") @db.Uuid
+  owner     User       @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  locale    Locale
+  text      String
+  revision  Int        @default(1)
+  favorites Favorite[]
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([ownerId, updatedAt, id])
+  @@map("phrases")
+}
+
+model Favorite {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String     @map("owner_id") @db.Uuid
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  phraseId    String?    @map("phrase_id") @db.Uuid
+  phrase      Phrase?    @relation(fields: [phraseId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  pictogramId String?    @map("pictogram_id") @db.Uuid
+  pictogram   Pictogram? @relation(fields: [pictogramId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([ownerId, phraseId])
+  @@unique([ownerId, pictogramId])
+  @@index([phraseId])
+  @@index([pictogramId])
+  @@map("favorites")
+}
+
+model MutationReceipt {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId        String   @map("actor_id") @db.Uuid
+  actor          User     @relation("OperationActor", fields: [actorId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  subjectId      String   @map("subject_id") @db.Uuid
+  subject        User     @relation("OperationSubject", fields: [subjectId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  operationId    String   @map("operation_id") @db.Uuid
+  targetId       String   @map("target_id") @db.Uuid
+  requestDigest  String   @map("request_digest") @db.VarChar(64)
+  resultRevision Int?     @map("result_revision")
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([actorId, operationId])
+  @@index([expiresAt])
+  @@index([subjectId])
+  @@map("mutation_receipts")
+}

@@ -10,5 +10,10 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.4.3",
     "prisma": "7.10.1"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.1"
+    }
   }
 }

@@ -1,75 +1,42 @@
-# React + TypeScript + Vite
+# AAC Communication Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This project is building a multilingual communication board for people who communicate
+with pictograms, text, and speech. The React + TypeScript + Vite starter lives at the
+repository root. Phase 2 provides the PostgreSQL data model and its verification suite.
+Backend infrastructure and the communication interface are planned for later phases.
 
-Currently, two official plugins are available:
+## Database design
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+A board belongs to one person and contains tiles at fixed physical coordinates. Tiles
+reference vocabulary entries with Arabic, Hebrew, and English translations and optional
+pictograms. A grant links an AAC user to a caregiver or therapist role assignment.
+The database enforces structural ownership. The future API must check the authenticated
+actor and live grant for each protected operation.
 
-## React Compiler
+- [Schema](server/prisma/schema.prisma) and [initial migration](server/prisma/migrations/20261209000100_aac_foundation/migration.sql)
+- [Ownership, privacy and offline synchronization](docs/architecture/database.md)
+- [Entity relationships and SQL constraints](docs/architecture/erd.md)
+- [Engineering and branch guidelines](AGENTS.md)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Run the database checks
 
-## Expanding the ESLint configuration
+Use Node 24 and npm. The server tooling has a separate lockfile. In `server/`, install
+the locked development dependencies with `npm ci`, then run:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```sh
+npm run schema:validate
+npm run schema:check-format
+npm run schema:test
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The tests apply the checked-in SQL to a new in-memory PGlite database and exercise the
+constraints with synthetic records. These checks do not require database credentials.
+Use the migration SQL when provisioning PostgreSQL in the infrastructure phase.
+Prisma schema push alone omits the custom constraints and triggers. A standalone server
+test for concurrent transactions and migration deployment remains part of Phase 3.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Frontend
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
-```
+The root `package.json` provides `npm run dev`, `npm run lint`, `npm run build`, and
+`npm run preview`. Install its dependencies separately with `npm ci`. The production
+build runs TypeScript project checks and writes the Vite bundle to `dist/`.
