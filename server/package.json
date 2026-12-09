@@ -1,0 +1,14 @@
+{
+  "name": "aac-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "schema:validate": "prisma validate",
+    "schema:check-format": "prisma format --check",
+    "schema:test": "node --test tests/schema.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.4.3",
+    "prisma": "7.10.1"
+  }
+}
