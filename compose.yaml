@@ -1,0 +1,97 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      target: development
+    environment:
+      API_PROXY_TARGET: http://backend:3000
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+    networks: [web]
+    restart: unless-stopped
+    init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 8
+    develop:
+      watch:
+        - { action: sync, path: ./src, target: /app/src }
+        - { action: sync, path: ./public, target: /app/public }
+        - { action: rebuild, path: ./package-lock.json }
+
+  backend:
+    build:
+      context: ./server
+      target: development
+    environment:
+      DATABASE_URL: postgresql://aac_app:${APP_DB_PASSWORD:?generate .env}@postgres:5432/aac
+      MIGRATION_DATABASE_URL: postgresql://aac_migrate:${MIGRATION_PASSWORD:?generate .env}@postgres:5432/aac
+      REDIS_URL: redis://:${REDIS_PASSWORD:?generate .env}@redis:6379/0
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-900}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [web, data]
+    restart: unless-stopped
+    init: true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    develop:
+      watch:
+        - { action: rebuild, path: ./server/src }
+        - { action: rebuild, path: ./server/package-lock.json }
+        - { action: rebuild, path: ./server/prisma }
+
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: aac
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?generate .env}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?generate .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?generate .env}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/postgres/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    networks: [data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "aac"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7.4-bookworm
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?generate .env}
+    command:
+      - sh
+      - -ec
+      - |
+        case "$$REDISCLI_AUTH" in *[!a-fA-F0-9]*|'') exit 1;; esac
+        umask 077
+        printf 'requirepass %s\nsave ""\nappendonly no\nmaxmemory 64mb\nmaxmemory-policy allkeys-lru\n' "$$REDISCLI_AUTH" > /tmp/aac-redis.conf
+        chown redis:redis /tmp/aac-redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/aac-redis.conf
+    networks: [data]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 8
+
+networks:
+  web: {}
+  data: { internal: true }
+volumes:
+  pgdata: {}

@@ -1,0 +1,9 @@
+services:
+  frontend:
+    build: { target: production }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
+  backend:
+    build: { target: production }
+    environment:
+      NODE_ENV: production

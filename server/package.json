@@ -5,15 +5,36 @@
   "scripts": {
     "schema:validate": "prisma validate",
     "schema:check-format": "prisma format --check",
-    "schema:test": "node --test tests/schema.test.mjs"
+    "schema:test": "node --test tests/schema.test.mjs",
+    "build": "prisma generate && tsc -p tsconfig.json",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
+    "start": "node dist/src/main.js",
+    "test": "vitest run tests/http.test.mjs",
+    "test:postgres": "node --test tests/postgres.test.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.4.3",
-    "prisma": "7.10.1"
+    "@types/express": "5.0.6",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "supertest": "7.3.2",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
   },
   "overrides": {
     "@prisma/config": {
       "effect": "3.22.1"
     }
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "express": "5.3.0",
+    "helmet": "8.3.1",
+    "ioredis": "5.11.1",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "prisma": "7.10.1",
+    "zod": "4.6.7"
   }
 }

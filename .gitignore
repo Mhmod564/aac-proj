@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local service credentials and generated Prisma client
+.env
+.env.*
+!.env.example
+server/generated/

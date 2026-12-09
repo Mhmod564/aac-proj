@@ -4,11 +4,13 @@ import { readFile } from 'node:fs/promises'
 import { after, before, test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
 
-const db = new PGlite()
+import { standaloneDatabase } from './standalone.mjs'
+
+const db = process.env.TEST_DATABASE_URL ? standaloneDatabase() : new PGlite()
 const migration = new URL('../prisma/migrations/20261209000100_aac_foundation/migration.sql', import.meta.url)
 
 before(async () => {
-  await db.exec(await readFile(migration, 'utf8'))
+  if (!process.env.TEST_DATABASE_URL) await db.exec(await readFile(migration, 'utf8'))
 })
 
 after(() => db.close())

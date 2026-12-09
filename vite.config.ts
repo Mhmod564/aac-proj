@@ -1,11 +1,12 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
+const backend = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3000'
+
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
+  devtools: { apply: 'serve' },
   plugins: [react()],
+  server: {
+    proxy: { '/health': backend, '/api': backend },
+  },
 })
