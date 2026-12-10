@@ -147,13 +147,18 @@ test('VIEW, EDIT, admin, expiry, owner-only phrases and revoked replay', async (
   await db.userRole.create({data:{userId:admin.id,role:'ADMIN'}})
   const path = await board(owner)
   const op = command(1,{type:'updateBoard',changes:{title:'By delegate'}})
+  const access = '/api/v1/users/'+owner.id+'/board-access'
+  await call(owner,'get',access).expect(200,{level:'EDIT'})
+  await call(admin,'get',access).expect(404)
   await call(admin,'get',path).expect(404)
   for (const [delegate,role,level] of [[viewer,'CAREGIVER','VIEW'],[therapist,'THERAPIST','EDIT']]) {
     const grants = '/api/v1/users/'+owner.id+'/grants'
     const invite = await call(owner,'post',grants).send({delegateId:delegate.id,delegateRole:role,level}).expect(201)
     const grant = grants+'/'+invite.body.id
     await call(delegate,'get',path).expect(404)
+    await call(delegate,'get',access).expect(404)
     await call(delegate,'post',grant+'/accept').expect(204)
+    await call(delegate,'get',access).expect(200,{level})
     await call(delegate,'get',path).expect(200)
     await call(delegate,'get',owner.path+'/vocabulary').expect(200)
     await call(delegate,'get',owner.path+'/phrases').expect(404)
@@ -161,12 +166,14 @@ test('VIEW, EDIT, admin, expiry, owner-only phrases and revoked replay', async (
     await call(delegate,'post',path+'/operations').send(op).expect(level==='VIEW'?404:200)
     await call(delegate,'post',owner.path+'/categories').send({translations:[{locale:'en',label:'test'}]}).expect(level==='VIEW'?404:201)
     await call(owner,'delete',grant).expect(204)
+    await call(delegate,'get',access).expect(404)
     await call(delegate,'post',path+'/operations').send(op).expect(404)
     await call(delegate,'get',path).expect(404)
   }
   const earlier = delta => new Date(Date.now()-delta)
   await db.careGrant.create({data:{subjectId:owner.id,delegateId:viewer.id,delegateRole:'CAREGIVER',level:'EDIT',
     createdAt:earlier(60000),acceptedAt:earlier(45000),expiresAt:earlier(10000)}})
+  await call(viewer,'get',access).expect(404)
   await call(viewer,'get',owner.path+'/vocabulary').expect(404)
 })
 

@@ -34,6 +34,8 @@ caches, and telemetry.
    device state across tabs. An offline client can lock locally and confirm revocation
    on reconnect. The React shell remains accessible to guests. Phase 5 serves the guest Basics layout from explicitly published seed vocabulary.
 
+The shared-workspace screen accepts the subject and invitation IDs supplied out of band. `GET /api/v1/users/{subject}/board-access` returns the effective VIEW or EDIT level from the existing live grant check. An owner receives EDIT. A missing, expired or revoked grant returns 404. The UI rechecks on focus, periodically while open, and after denied resource requests. Every private service request still enforces its own authorization. The API has no grant directory or administrator console.
+
 ## Backend policy
 
 Access JWTs use JOSE with a pinned algorithm, issuer, audience, token type, issuance
@@ -68,5 +70,4 @@ and changes limiter fingerprints. Revoke sessions as well when responding to key
 
 Pino records request ID, method, status, and duration. Error responses carry an opaque
 code and request ID. Production Nginx access logging is disabled. Configure the same
-privacy boundary on external ingress. Frontend screens, device unlock, private offline
-storage, and account support workflows remain separate work.
+privacy boundary on external ingress. The React client implements account, recovery and grant workflows. Device unlock, encrypted private storage and assisted account recovery remain future work.

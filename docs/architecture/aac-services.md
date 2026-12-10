@@ -47,7 +47,7 @@ Persist the operation UUID, timestamp and validated payload when drafting the ed
 | `400 INVALID_OPERATION_TIME` | The timestamp is over five minutes in the future. Check the device clock. |
 | `401` or `404` | Refresh credentials or recheck the authorized board list. Preserve unresolved local drafts under the device policy. |
 
-Receipts expire 31 days after issuance and successful new operations prune expired receipts in small batches. Keep the digest key stable throughout the retry horizon. Changing `AUTH_SECRET` makes old operation digests incomparable and clients must reconcile. The board API supports online display and reconnect synchronization. Private pack enrollment, encrypted browser storage, cross-tab logout cleanup and local speech remain future client work.
+Receipts expire 31 days after issuance and successful new operations prune expired receipts in small batches. Keep the digest key stable throughout the retry horizon. Changing `AUTH_SECRET` makes old operation digests incomparable and clients must reconcile. The board API supports online display and reconnect synchronization. Saywell retains pending operations in memory per board and workspace. Navigation preserves an unresolved edit. A retry uses the same operation ID, timestamp and payload. After a stale revision the editor offers explicit reapply or discard. Local device speech and cross-tab logout cleanup are implemented. Trusted-device enrollment and durable encrypted drafts remain pending.
 
 ## Vocabulary browser
 

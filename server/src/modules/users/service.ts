@@ -20,6 +20,11 @@ export function userService(auth: AuthService) {
         return { id: actor.sub, roles: roles.map(row => row.role) }
       })
     },
+    boardAccess(actor: Principal, subject: string) {
+      return auth.authorized(actor, async tx => ({
+        level: await requireBoardAccess(tx, actor.sub, subject, false),
+      }))
+    },
     board(actor: Principal, subject: string, id: string) {
       return auth.authorized(actor, async tx => {
         await requireBoardAccess(tx, actor.sub, subject, false)

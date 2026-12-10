@@ -14,6 +14,11 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   {
+    files: ['playwright.config.ts', 'tests/frontend/**/*.ts'],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     files: ['vite.config.ts', 'server/**/*.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: { globals: globals.node },

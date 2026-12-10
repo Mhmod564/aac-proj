@@ -17,6 +17,9 @@ export function userRoutes(auth: AuthService) {
   router.get('/me', async (_req, res) => {
     res.json(await users.me(res.locals.actor))
   })
+  router.get('/:subject/board-access', async (req, res) => {
+    res.json(await users.boardAccess(res.locals.actor, z.uuid().parse(req.params.subject)))
+  })
   router.get('/:subject/boards/:board', async (req, res) => {
     const { subject, board } = boardPath.parse(req.params)
     res.json(await users.board(res.locals.actor, subject, board))

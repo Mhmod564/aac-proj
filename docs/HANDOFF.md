@@ -1,6 +1,6 @@
 # AAC Communication Platform handoff
 
-Phase 6 ARASAAC integration and public catalog caching were verified on 10 December 2026 on `develop`, from the published Phase 5 commit `2efbc10`. The server exposes 34 AAC operations. Ten words are available as text. Real artwork publication awaits product-use clearance and an approved release manifest. Phase 7 requires explicit approval. [Provider decisions and review](architecture/arasaac.md) · [AAC OpenAPI](openapi/aac.json)
+Phase 7 delivers the Saywell React frontend on `develop` from published commit `d36e55d405c0adc74a954ec73407d9d93db3054d`. Guests can compose with the three-slot starter board. Owners can edit boards and explicitly save phrases. The published catalog contains ten text entries. ARASAAC release approval is still pending. See Section 9 for frontend verification and the next session's starting point. [Frontend](../src/App.tsx) · [Provider decisions](architecture/arasaac.md)
 
 ## 1. Project overview
 
@@ -30,16 +30,13 @@ Prisma and server configuration. Protected HTTP routes call services that enforc
 | Phase 4 · Identity and access | Implemented and verified. Eleven versioned operations cover registration, login, refresh, logout, recovery, current user, grant lifecycle, and scoped board metadata. See the Phase 4 results in Section 9. |
 | Phase 5 · AAC core services | Verified. Boards, transactional tile edits and swaps, idempotent replay, multilingual catalog, saved phrases and ordered favorites have live PostgreSQL HTTP coverage. |
 | Phase 6 · Provider and public cache | Verified. Curator search and lookup, transactional staging, hash-pinned releases, local PNG delivery, credits and publication-aware public reads. All ten reviewed candidates remain unpublished. |
-| AAC product and design | Initial Figma work is reported in the brief. React AAC screens, product speech, licensed external symbols and device-side offline workflows remain pending. |
+| Phase 7 · React frontend | Saywell implements communication, vocabulary, speech keyboard, accounts, personal boards, a non-drag board editor, favorites, shared workspaces and settings. |
 
 The README links to the database guidance and authentication contract. See Section 9 for live evidence. [README](../README.md)
 
 ## 3. Existing implementation
 
-- **Frontend.** `src/App.tsx` renders the React/Vite starter, its counter, and external
-  links. The app shell starts in English. Vite forwards `/health` and `/api` to
-  `API_PROXY_TARGET`, with a local backend default on port 3000. The AAC interface,
-  localization layer, and client integration remain pending. [App](../src/App.tsx) · [Vite configuration](../vite.config.ts)
+- **Frontend.** React 19, TypeScript 6, Vite 8, Tailwind CSS and Lucide React. The hash router supports direct links and browser history. The ten-word catalog and three-slot starter come from the versioned API. Six original illustrated home collections link to stable vocabulary IDs. Local image descriptors supply credits for future approved images. The app retains unsaved sentences and board-operation drafts in memory. [App shell](../src/App.tsx) · [Feature modules](../src/features) · [API client](../src/core/api.ts)
 - **Backend.** Express serves `GET /health/live` and `GET /health/ready`. Readiness
   depends on PostgreSQL and drain state, and reports Redis separately. The DB probe checks
   all four successful migrations in the Prisma ledger and the board and session tables.
@@ -91,15 +88,14 @@ The README links to the database guidance and authentication contract. See Secti
   engineering docs and schema tooling), and `6a6fcb7` (React/Vite baseline, also local `main`).
 - Recheck the branch, commit, and worktree at the start of every session.
 - Work on `develop` only. Keep `main` and its history untouched. Never force-push.
-  Phase 5 was published at `2efbc10`. Phase 6 started from that exact GitHub SHA on a clean `develop`. Locate the Phase 6 delivery with `git log -1 --oneline -- docs/architecture/arasaac.md` and compare HEAD to GitHub. Wait for explicit approval before Phase 7. [Engineering instructions](../AGENTS.md)
+  Phase 5 was published at `2efbc10` and Phase 6 at `d36e55d`. Local HEAD and GitHub matched the full Phase 6 SHA before Phase 7 began, with a clean worktree. Use `git log -1 --oneline -- src/features/Editor.tsx` to locate the frontend delivery and compare the branch tip with GitHub. Phase 8 requires explicit approval. [Engineering instructions](../AGENTS.md)
 
 ## 5. Figma and approved visual direction
 
 Use the Figma project as the React UI reference. The project brief reports that it contains
 initial AAC screens, reusable components, and newly generated vector illustrations. Some
 illustrations still need to be placed in category cards and the visual refinements are
-unfinished. The Figma file was inaccessible to this session, so the screen and asset
-status comes from the brief. [AAC Figma design](https://www.figma.com/design/wQjCuEmL6Xgx0EpmKoUoG6)
+unfinished. The Phase 7 Figma read hit the connector seat limit. The home illustration, six category illustrations and Saywell mark are original project artwork based on the approved written direction. Visual matching against individual Figma frames remains unverified. [AAC Figma design](https://www.figma.com/design/wQjCuEmL6Xgx0EpmKoUoG6)
 
 - Use large, rounded pastel category cards in soft pink, yellow, blue, green, lavender,
   and peach. Use friendly, colorful pictograms and a professional style for both
@@ -144,10 +140,7 @@ coverage, supported controls, and whether they work offline depend on the TTS pr
 and device. Show unavailable categories or languages clearly and disclose any fallback.
 Keep text communication usable when speech is unavailable.
 
-`UserPreference` already stores the speech locale, rate, pitch, and volume. Voice
-category or provider voice ID persistence, provider selection, voice preview, and actual
-speech are pending. Test installed voice coverage with the network disabled before
-claiming offline speech for a given locale or device. [Preferences model](../server/prisma/schema.prisma)
+`UserPreference` includes speech locale, rate, pitch and volume. The current UI keeps these selections in memory. Settings lists the local device voices matching the speech language. The browser API supplies no reliable age or gender metadata, so all four category choices display as unavailable with this provider. Preview and speech use only local voices. Device coverage and audible output require testing on the intended hardware. [Browser speech adapter](../src/core/speech.ts)
 
 ## 8. Remaining work and dependencies
 
@@ -155,9 +148,9 @@ claiming offline speech for a given locale or device. [Preferences model](../ser
 | --- | --- |
 | Existing WSL stack | The pre-existing `aacproj` Redis container was in a restart loop at the end of Phase 3 verification. The fixes were tested in separate Compose projects. The existing stack was outside the test scope, and applying the verified Redis configuration there awaits approval. |
 | Deployment | Plan the single migration step and secrets injection for a deployed environment. Verify backup and restore, network exposure, and proxy logging before hosting private AAC APIs. Nginx access logging is disabled. Verify upstream proxy privacy before deployment. |
-| Identity and authorization | Wire the React screens to the documented API. Public registration excludes ADMIN. Trusted administrator provisioning and assisted recovery after loss of both factors need an operational process. |
-| AAC app and catalog | Finish category illustrations and visual refinements. Review Figma with access and build the React communication views against the AAC and asset contracts. Obtain the product owner's decision on intended use and rights before enabling any real asset release. The reviewed file hashes and attribution format are in the provider guide. |
-| Speech and offline | Confirm provider and device coverage, voice category mapping, preview, and settings. Agree on trusted-device unlock and offline duration. Implement client packs, local speech, draft reconciliation, replay submission and logout cleanup against the verified backend. |
+| Identity and authorization | Public registration excludes ADMIN. Trusted administrator provisioning and assisted recovery after loss of both factors need an operational process. |
+| AAC app and catalog | Review the original frontend artwork against the Figma frames when access becomes available. Obtain the product owner's decision on intended use and rights before enabling any real asset release. The reviewed file hashes and attribution format are in the provider guide. |
+| Speech and offline | Test installed voices on target hardware and obtain reliable provider category metadata. Agree on a trusted-device unlock policy and maximum offline duration before implementing encrypted packs, durable draft reconciliation and synchronization. |
 
 ## 9. Phase verification
 
@@ -234,9 +227,48 @@ The official versioned search and ID lookup endpoints responded live. All ten re
 
 Verification used disposable WSL stacks and databases. Only generated test pixels entered the import and release tests. No live artwork has been imported into a deployment or published by this phase.
 
+### Phase 7 React frontend
+
+The Phase 7 baseline was the clean, synchronized Phase 6 SHA in Section 4. Work stayed on `develop`. No database migration, seed vocabulary change or external image release was required.
+
+| Area | Verified implementation |
+| --- | --- |
+| Guest communication | Home links six illustrated collections to live vocabulary. The Basics board composes Yes, No and Help in three fixed positions. Sentence display, undo, remove last, clear and local speech operate on memory. The browser supports nested categories, search, CORE/FRINGE filters, pagination, disclosed translation fallback and text during image failure. |
+| Personal workspace | Registration generates a 32-byte recovery code and requires offline-save acknowledgement. Login, neutral password reset, refresh, expiry and cross-tab logout use secure cookies. The keyboard supports explicit phrase saves. Home shows recent saves from the current session or a sample of previously saved phrases. The phrases API orders by ID and supplies no creation timestamp. Favorites support membership and ordering. |
+| Board editing and delegate access | Create, copy the starter, duplicate, rename, resize and delete boards. Add, replace, remove, move and swap tiles without dragging. Uncertain operations retain their exact request. Stale edits reload the layout and require a decision. A new `GET /api/v1/users/{subject}/board-access` read uses the existing authorization query to expose VIEW or EDIT. Delegates open an owner-supplied workspace by ID. Phrases and favorites use the owner's own workspace. |
+| Language, speech and accessibility | Separate EN/AR/HE interface, vocabulary and speech selections. RTL page direction preserves physical grid columns. Settings cover contrast, tile, pictogram and text sizes. Four voice-category cards, installed local voices, preview, rate, pitch and volume are available in Settings. Category availability depends on provider metadata. |
+| Privacy | Tokens stay in HttpOnly cookies. Web Locks serialize refresh across tabs. A lost refresh response requires interactive sign-in. Browsers without Web Locks require sign-in when their access cookie expires. Only boolean lock/re-authentication flags can enter browser storage. Sentence contents, recovery codes, private settings and drafts stay in memory. The development and production proxy outage checks returned 502 and omitted a synthetic vocabulary search term from their logs. |
+
+On 10 December 2026 the final headless Chrome run passed **10 of 10** Playwright scenarios through the production Nginx frontend on an isolated WSL Compose stack with real PostgreSQL and Redis. Tests exercised desktop, tablet and phone layouts, keyboard navigation, RTL physical positions, publication and translation fallbacks, explicit saves, cookie refresh, password reset, logout, revoked grants, VIEW/EDIT differences, revision conflicts and idempotent replay. Injected browser fixtures covered a missing image, failed HTTP responses, an uncertain refresh delivery and voice metadata. WCAG A/AA axe scans reported zero violations on the desktop and tablet dashboard, RTL board and high-contrast settings. Screen-reader sessions with AAC users, physical-device audibility and target-device voice inventories still require evaluation. [Browser scenarios](../tests/frontend/app.spec.ts)
+
+Both TypeScript projects, root lint, the frontend production build, server type checking, four HTTP/config tests, nine authentication checks and nine AAC checks passed. The two nine-case suites used disposable PostgreSQL databases. The AAC OpenAPI generator matched the checked-in contract. All local schema references resolved in the 12-operation identity and 34-operation AAC documents. [Authentication contract](openapi/auth.json) · [AAC contract](openapi/aac.json)
+
+**Repeat the browser checks.** From the repository root, prepare credentials with `node scripts/setup-env.mjs`. In the WSL shell, choose a fresh Compose project and the test origin. The suite creates synthetic accounts and boards.
+
+```sh
+export COMPOSE_PROJECT_NAME=aacui_$(date +%s)
+export FRONTEND_PORT=5187 APP_ORIGIN=http://localhost:5187
+docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait
+docker compose -f compose.yaml -f compose.production.yaml exec -T backend node prisma/seed.mjs
+```
+
+In Windows PowerShell, use Node 24 and an installed Chrome. Keep WSL running for the duration of the test.
+
+```powershell
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd run build
+$env:AAC_UI_COMPOSE = '1'
+$env:PLAYWRIGHT_CHANNEL = 'chrome'
+npm.cmd run test:ui
+```
+
+Afterward, in the original WSL shell, `docker compose -f compose.yaml -f compose.production.yaml down --volumes` removes the disposable test project's data. Day-to-day development uses the local startup steps in the README. [Run Saywell locally](../README.md#run-saywell-locally)
+
 ### Where the next session resumes
 
-Read the provider guide and the two asset endpoints in OpenAPI. Verify the clean active branch and GitHub SHA. The release list in `server/src/modules/arasaac/starter.ts` is empty. Keep it empty until the owner records the intended use and approves specific candidate hashes, and obtain written permission for any commercial use. If the owner later authorizes release, verify attribution, approved PNG delivery, withdrawal and offline export credits for that scope. Phase 7 scope and approval are still pending.
+Verify local and remote `develop` and read the Phase 7 evidence above. Exercise the guest Basics board using the local startup instructions in the README. Confirm target devices, unlock policy, maximum offline duration, and retention rules with the product owner before designing private offline packs. Keep the ARASAAC release list empty until intended use and specific hashes receive rights clearance. Await explicit Phase 8 approval. [Local startup](../README.md#run-saywell-locally) · [Offline ownership design](architecture/database.md) · [ARASAAC rights](architecture/arasaac.md)
 
 ## 10. Verified commands
 
