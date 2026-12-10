@@ -1,0 +1,248 @@
+# AAC Communication Platform handoff
+
+Repository snapshot taken on 10 December 2026 at `b025da1`. Phase 2 is complete.
+Phase 3 infrastructure is implemented in source and has passed local checks. Live
+infrastructure verification remains open. Resume with Phase 3 closeout on `develop`.
+
+## 1. Project overview
+
+The platform is a multilingual augmentative and alternative communication (AAC) tool
+for children and adults who communicate through pictograms, text, and speech. It is
+intended to keep frequently used words in consistent physical positions, support
+authorized caregiver and therapist help, and allow basic communication offline.
+
+| Area | Stack and role |
+| --- | --- |
+| Browser | React 19, TypeScript 6, and Vite 8 at the repository root |
+| Server | Node 24, Express 5, TypeScript, Zod configuration validation, Helmet, and Pino in the `server/` modular monolith |
+| Data | PostgreSQL 17 in Compose, Prisma 7.10.1 with the `pg` adapter, and a reviewed SQL migration |
+| Cache | Redis 7.4 in Compose through ioredis, optional at runtime and reserved for revisioned public catalog reads |
+| Delivery and tests | Docker Compose, Vite development serving, Nginx production serving, Vitest/Supertest, and SQL checks for PGlite and standalone PostgreSQL |
+
+The root and server have independent npm lockfiles. Browser code stays independent of
+Prisma and server configuration. For protected APIs, the planned boundaries are HTTP
+controllers, services that enforce policy and own transactions, and repositories that scope
+queries to the authorized subject. [Engineering instructions](../AGENTS.md) · [Database design](architecture/database.md)
+
+## 2. Development status
+
+| Phase or workstream | Status and evidence |
+| --- | --- |
+| Initial repository setup | Complete as a baseline. The React/Vite starter, server schema tooling, and architecture notes are in history. |
+| Phase 2 · Database foundation | Complete in `eb42a29`. The Prisma model, SQL migration, and six PGlite integrity tests exist. All six tests passed during this handoff. |
+| Phase 3 · Infrastructure | Implemented in `b025da1`, verification in progress. Local package checks and Compose configuration validation passed. Live container, PostgreSQL, Redis, and deployed migration checks are open. |
+| Phase 4 · Identity and access | Pending. Login identities, password hashes, refresh token families, recovery, and account provisioning are assigned to Phase 4. The schema already has account IDs, role assignments, and structural grants. |
+| AAC product and design | Initial Figma design work is reported in the project brief. React AAC screens, catalog and board APIs, product speech, and offline workflows remain pending. Later phase numbers are unspecified in the repository. |
+
+The README reflects the Phase 2 snapshot. Use it for its existing database guidance
+and use the checks below for the current Phase 3 evidence. [README](../README.md)
+
+## 3. Existing implementation
+
+- **Frontend.** `src/App.tsx` renders the React/Vite starter, its counter, and external
+  links. The app shell starts in English. Vite forwards `/health` and `/api` to
+  `API_PROXY_TARGET`, with a local backend default on port 3000. The AAC interface,
+  localization layer, and client integration remain pending. [App](../src/App.tsx) · [Vite configuration](../vite.config.ts)
+- **Backend.** Express serves `GET /health/live` and `GET /health/ready`. Readiness
+  depends on PostgreSQL and drain state, and reports Redis separately. The DB probe checks
+  for a successful foundation migration in the Prisma ledger and for the board table.
+  Responses carry an opaque request ID and `Cache-Control: no-store`. The request log
+  records method, status, duration, and ID. The app implements centralized 404/500
+  responses and graceful shutdown. Domain routes under `/api/v1`, authentication,
+  and actor-level authorization remain pending. [App](../server/src/app.ts) · [Health routes](../server/src/modules/health/routes.ts) · [Startup](../server/src/main.ts)
+- **PostgreSQL and Prisma.** The foundation models accounts, profiles, preferences, roles,
+  grants, boards and tiles, categories and memberships, localized vocabulary, pictograms
+  and provenance, phrases, favorites, and mutation receipts. The migration adds SQL-only
+  rules for ownership compatibility and immutability, board bounds and deferrable tile
+  positions, grant eligibility and transitions, provider identity, preference ranges,
+  and single-target favorites. Review schema and SQL together. Prisma generates its
+  client under the ignored `server/generated/prisma/` directory. [Prisma model](../server/prisma/schema.prisma) · [Migration](../server/prisma/migrations/20261209000100_aac_foundation/migration.sql) · [ERD](architecture/erd.md)
+- **Seed.** A transactional script uses stable IDs to add the public, text-only
+  **Basics** category and **Yes**, **No**, and **Help** in Arabic, Hebrew, and English.
+  The script handles duplicate rows and checks for private ID collisions. Compose startup
+  has no seed step. Live seed execution and repeatability remain unverified. [Seed](../server/prisma/seed.mjs)
+- **Redis.** The cache wrapper keys entries by kind, revision, locale, and ID in a public
+  namespace, applies a configurable TTL (default 900 seconds), and falls back to the
+  caller's primary loader on disabled cache, misses, invalid values, or connection failure.
+  It supports explicit invalidation. Health and test paths use the wrapper. A public
+  catalog service still needs to supply the revision and loader. [Cache adapter](../server/src/infrastructure/cache.ts)
+- **Docker.** The base Compose file defines frontend, backend, PostgreSQL, and Redis.
+  Only the frontend port is published, on loopback (default 5173). PostgreSQL and Redis
+  share an internal network with the backend. PostgreSQL uses a named volume. Redis
+  requires a password and is configured as an evictable, non-persistent cache. The
+  production override selects the built frontend served by Nginx and the backend image
+  built with production dependencies. Development and production frontends proxy health
+  and API paths. [Compose](../compose.yaml) · [Production override](../compose.production.yaml) · [Nginx](../deploy/frontend.conf)
+- **Database roles and startup.** PostgreSQL initialization creates separate
+  `aac_migrate` and `aac_app` roles. Both backend image targets invoke the startup
+  script, which runs the locked Prisma deploy command with the migration role, applies
+  runtime grants, unsets the migration URL for the application process, then starts
+  Express using the runtime role. The current Compose configuration gives that URL to
+  the backend container at startup. A dedicated migrate-once deployment step remains
+  a production requirement. [Role initialization](../deploy/postgres/10-roles.sh) · [Backend startup](../server/scripts/start.sh) · [Runtime grants](../server/scripts/grant-runtime.mjs)
+
+## 4. Git status and delivery rules
+
+- Active branch at inspection was `develop`. Local `origin/develop` and `HEAD` pointed
+  to `b025da1183a09c3e4e69f778db4fbb39991a59f4` (`second commit`, 9 December 2026).
+- Earlier commits are `eb42a29` (Phase 2 schema and integrity checks), `d8d17e1` (initial
+  engineering docs and schema tooling), and `6a6fcb7` (React/Vite baseline, also local `main`).
+- The working tree and index were clean before this documentation pass. This pass leaves
+  only the new `docs/HANDOFF.md` and the edited `AGENTS.md` as uncommitted changes.
+  Recheck the branch, commit, and worktree at the start of every session.
+- Work on `develop` only. Keep `main` and its history untouched. Never force-push.
+  Get explicit approval before advancing phases and before committing or pushing these
+  documentation changes. [Engineering instructions](../AGENTS.md)
+
+## 5. Figma and approved visual direction
+
+Use the Figma project as the React UI reference. The project brief reports that it contains
+initial AAC screens, reusable components, and newly generated vector illustrations. Some
+illustrations still need to be placed in category cards and the visual refinements are
+unfinished. The Figma file was inaccessible to this session, so the screen and asset
+status comes from the brief. [AAC Figma design](https://www.figma.com/design/wQjCuEmL6Xgx0EpmKoUoG6)
+
+- Use large, rounded pastel category cards in soft pink, yellow, blue, green, lavender,
+  and peach. Use friendly, colorful pictograms and a professional style for both
+  children and adults. The category presentation draws on [Assistive Cards](https://assistivecards.com/).
+- Prioritize tablets and adapt to mobile. Keep navigation simple, touch targets large,
+  and keyboard focus visible. Use original illustrations for the category artwork.
+- Use appropriately licensed AAC pictograms. Before distribution, verify the applicable
+  terms, including offline redistribution. Retain the provider, creator, rights holder,
+  license, source link and other required credits, modification information, and asset
+  integrity metadata where applicable. Include attribution in downloaded packs.
+
+## 6. AAC product requirements
+
+- **Boards and catalog.** Display tappable and keyboard-operable tiles with localized
+  labels and optional pictograms. Group vocabulary into browsable categories. Preserve
+  physical, zero-based positions from the top-left across language and direction changes.
+  Provide board editing with an alternative to drag and drop.
+- **Composition and favorites.** Let users select tiles to build, view, edit, clear, and
+  speak a sentence. Use the localized spoken form when provided. Saving a phrase requires
+  an explicit action. Favorites target a pictogram or an explicitly saved phrase and
+  support idempotent membership.
+- **Languages and accessibility.** Support Arabic and Hebrew RTL and English LTR. Keep UI
+  locale, board vocabulary locale, speech locale, and board direction independently
+  meaningful. Preserve spelling and diacritics and disclose translation fallback. Support
+  keyboard and touch, visible focus, accessible control names, adjustable targets and text
+  and symbol sizes, and high contrast.
+- **Offline communication.** A complete downloaded board must allow local tile selection,
+  sentence composition, display, and speech using available installed voices. Stage and
+  verify the manifest, asset hashes, translations, references, and attribution before
+  switching packs. Retain the previous complete pack on failure. The initial private
+  download scope is the owner's trusted device. Use encrypted storage behind device
+  unlock, clear private state and speech buffers across tabs at logout, and resolve
+  unsynced drafts explicitly. Agree on the unlock method and offline duration before
+  enabling private downloads. [Offline and ownership design](architecture/database.md#offline-snapshots-and-synchronization)
+
+## 7. Voice requirements
+
+Offer four voice categories named **Man**, **Woman**, **Boy**, and **Girl**. Provide
+speech language selection for Arabic, Hebrew, and English, a voice preview with a sample
+utterance, and controls for rate, pitch, and volume. Preview and sentence playback should
+use the selected available voice and settings. Actual voices, their language and category
+coverage, supported controls, and whether they work offline depend on the TTS provider
+and device. Show unavailable categories or languages clearly and disclose any fallback.
+Keep text communication usable when speech is unavailable.
+
+`UserPreference` already stores the speech locale, rate, pitch, and volume. Voice
+category or provider voice ID persistence, provider selection, voice preview, and actual
+speech are pending. Test installed voice coverage with the network disabled before
+claiming offline speech for a given locale or device. [Preferences model](../server/prisma/schema.prisma)
+
+## 8. Remaining work and dependencies
+
+| Area | Open work or finding |
+| --- | --- |
+| Phase 3 runtime evidence | Validate clean development and production builds on a Docker-enabled host. Prove proxy health, PostgreSQL migration and runtime roles, ledger and SQL parity, transaction races, Redis outage/recovery and TTL, seed repeatability, and readiness behavior. The WSL Docker daemon socket denied the current account, and non-interactive sudo requires a password. |
+| Deployment | Plan the single migration step and secrets injection for a deployed environment. Verify backup and restore, network exposure, and proxy logging before hosting private AAC APIs. The current Nginx configuration has no AAC-specific access logging policy. |
+| Identity and authorization | Confirm the identity, session rotation, recovery, and provisioning design. Build authenticated owner and delegate policies and test grant lifecycle, subject isolation, and admin boundaries. |
+| AAC app and catalog | Finish category illustrations and visual refinements. Review Figma with access, select rights-cleared pictograms, and define publication and attribution rules. Build the actual UI, catalog, boards, editor, composer, phrases, and favorites. |
+| Speech and offline | Confirm provider and device coverage, voice category mapping, preview, and settings. Agree on trusted-device unlock, offline duration, and receipt retention. Implement packs, local speech, revision checks, replay, conflict handling, and logout cleanup. |
+
+## 9. Next phase and acceptance criteria
+
+Resume at **Phase 3 live infrastructure verification**. Confirm `develop` and the
+working tree, use a Docker-enabled environment and an isolated local Compose project
+with synthetic data, and record the results before requesting approval for Phase 4.
+
+1. **Verify development and production startup.** With the checked-in Compose files and
+   local generated secrets, build and start both variants. Verify the frontend serves
+   the starter and proxies `/health/live` and `/health/ready`. Accept when liveness
+   returns 200, readiness returns 200 on a migrated database and 503 when it is
+   unavailable, and only the loopback frontend port is published. Check that the app
+   role lacks schema creation privileges, startup uses the migration role, and the app
+   process starts without the migration URL.
+2. **Verify the migration and seed on disposable data.** Run the repository's PostgreSQL
+   check from the development stack. Accept when deployment twice and migration status
+   pass, the ledger checksum and SQL constraints, indexes, functions, and triggers match
+   the reviewed migration, and the stale-board-edit and duplicate-operation races pass.
+   Run the starter seed twice against an isolated migrated database and confirm one
+   public category and three text-only entries, with one label per locale and stable
+   memberships. [PostgreSQL checks](../scripts/test-postgres.sh) · [Seed](../server/prisma/seed.mjs)
+3. **Verify Redis failure and recovery.** Run the Redis drill against the disposable
+   development stack. Accept when normal cache hits, invalidation, and TTL are observed,
+   Redis failure leaves readiness at 200 with PostgreSQL ready and the cache loader
+   working, and Redis recovery restores cache hits without replacing the backend container.
+   [Redis drill](../scripts/test-redis.sh)
+4. **Close Phase 3 with evidence.** Record the environment, commands, outcomes, and any
+   remaining gaps. Confirm deployment requirements including migrate-once responsibility
+   before calling a deployment ready. Update this handoff when the phase gates are met.
+5. **After explicit approval, begin Phase 4.** Review and approve the identity and
+   session design first. Use a separate forward migration for identity and rotation
+   tables, then implement the approved identity lifecycle and protected `/api/v1`
+   routes with bounded DTOs. Require evidence for login/session rotation and revocation,
+   account recovery and provisioning, owner isolation, live accepted grant scope, and
+   the separation of account administration from board access.
+
+## 10. Verified commands
+
+Verification used Node 24.18.0 and npm 11.16.0 on Windows, and the Compose 2.40.3 CLI
+in Ubuntu 24.04 under WSL. Use Node 24 and the repo's own locks.
+
+| Directory | Command | Handoff result |
+| --- | --- | --- |
+| Root and `server/` separately | `npm ci --offline --no-audit --no-fund` | Passed in temporary copies of both packages using a populated npm cache. A clean host needs registry access or an equivalent cache. |
+| Root | `npm run dev` and `npm run preview` | The Vite entry points from both scripts returned HTTP 200 and served the app root on loopback. |
+| Root | `npm run lint` and `npm run build` | Passed. The build runs frontend TypeScript project checks and Vite. |
+| `server/` | `npm run build` and `npm run typecheck` | Passed. Both generate the locked Prisma client. |
+| `server/` | `npm test` | Passed 4 Vitest/Supertest cases covering HTTP health, log redaction, config bounds, and disabled-cache fallback. |
+| `server/` | `npm run schema:validate` and `npm run schema:check-format` | Passed with the locked Prisma CLI. |
+| `server/` | `npm run schema:test` | Passed 6 cases in PGlite. It applies the checked-in migration there without DB credentials. |
+| Root | `node scripts/setup-env.mjs` | Passed with an existing local `.env`, which it reused without overwriting. |
+| Root in a Docker Compose shell | `docker compose config --quiet` | Development configuration passed static validation. |
+| Root in a Docker Compose shell | `docker compose -f compose.yaml -f compose.production.yaml config --quiet` | Merged production configuration passed static validation. |
+
+The locked `prisma migrate deploy` and `prisma migrate status` invocations are in
+the checked-in startup and PostgreSQL verification scripts. Their live execution remains
+pending. The standalone PostgreSQL suite requires a disposable
+`aac_phase3_test_<number>` database. The existing test script creates and drops that
+database. Use both infrastructure drills on a disposable development stack.
+[Backend startup](../server/scripts/start.sh) · [PostgreSQL checks](../scripts/test-postgres.sh) · [Redis drill](../scripts/test-redis.sh)
+
+## 11. Important architectural and security decisions
+
+- PostgreSQL owns durable state. Use UUIDs, UTC-aware timestamps, explicit foreign
+  keys, and deliberate deletion rules. Keep custom SQL in migration history and
+  preserve it when changing the Prisma model. Deploy the SQL migrations to preserve
+  these rules. Apply a forward migration for repairs and never reset shared data.
+- Public catalog rows use a null owner. Private rows can reference public or same-owner
+  records. Public rows can reference only public records. Ownership is immutable. The
+  future service must verify publication and actor permissions before reads or downloads.
+- Only the owner controls grants. An enabled caregiver or therapist role requires a live,
+  accepted grant for the subject and operation. VIEW allows board and supporting catalog
+  reads. EDIT adds subject board and private catalog edits. Delegates have no grant,
+  phrase, favorite, preference, or private-download access. Account administration
+  confers no board access. Recheck authorization in the transaction that writes or
+  replays an operation.
+- Redis is disposable and PostgreSQL backs public cache misses. Exclude identity, grants,
+  private or personalized data, revisions as authoritative state, and offline storage
+  from Redis. Keep secrets out of source control, browser settings, images, and logs.
+  Keep speech, searches, tokens, credentials, and communication history out of logs.
+  Collect no communication history by default and introduce analytics only with consent.
+- Offline replay uses stable operation UUIDs, actor and subject scope, expected revisions,
+  and keyed request digests. Apply the authorized edit, increment the revision, and
+  finalize its receipt in one transaction. Keep stale drafts for explicit reapply or
+  discard, and reject expired operations. The 30-day retry horizon is proposed and
+  awaits the private device policy. [Ownership and synchronization](architecture/database.md) · [Engineering instructions](../AGENTS.md)

@@ -7,6 +7,14 @@ Preserve main and its history. Never force-push.
 Before edits, identify affected files, decisions, dependencies, and risks.
 Document only commands and features that have been verified.
 
+## Session handoff
+
+Read [docs/HANDOFF.md](docs/HANDOFF.md) before starting work.
+Check the active Git branch, latest commit, and working tree against the handoff.
+Continue from the latest verified implementation. Treat planned features as pending
+until repository evidence and verification show they work.
+Update the handoff after each completed development phase.
+
 ## Project boundaries
 Keep the React, TypeScript, and Vite frontend at the project root.
 Keep the Node modular monolith and its package lock under server/.
