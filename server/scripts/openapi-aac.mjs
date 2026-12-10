@@ -40,10 +40,11 @@ const schemas = {
   Favorite:object(favorite), FavoriteDetails:object({...favorite,entry:nullable(schema('Entry'))}), Favorites:page('FavoriteDetails'),
   Error:object({error:{ type:'object',required:['code','requestId'],properties:{code:string,requestId:id,currentRevision:integer} }}),
 }
+schemas.AssetDescriptor = object({...schemas.Pictogram.properties,imageUrl:nullable(string),licenseUrl:nullable(string),attribution:string})
 schemas.EditBoard.properties.changes.minProperties = 1
 schemas.Operation.description = 'Use one stable operation ID and timestamp per edit. A metadata change requires at least one field.'
 schemas.Word.description = 'Include one translation per supplied locale and distinct personal category IDs.'
-const info = { title:'AAC core services',version:'1.0.0',
+const info = { title:'AAC core services',version:'1.1.0',
   description:'Physical coordinates are zero-based from the top left. Locale fallback tries the requested language, English, Arabic and Hebrew. Private writes use the Phase 4 cookie, Origin and X-AAC-Request. Read the AAC service contract for replay and publication rules.' }
 const params = {
   origin:{in:'header',name:'Origin',required:true,schema:string,description:'Configured frontend origin'},
@@ -77,6 +78,10 @@ for (const [prefix,tag] of [[pub,'Public'],[s,'Subject']]) {
   route('get',prefix+'/vocabulary/{id}','get'+tag+'Word','Read a word with all translations and visible category memberships.','Details',{query:v.language})
 }
 route('get',pub+'/pictograms/{id}','getPublishedPictogram','Read public pictogram metadata, attribution and selected translation.','Pictogram',{query:v.language})
+route('get',pub+'/pictograms/{id}/asset','getAssetDescriptor','Read credit, license, integrity and the local image reference. Legacy images may have a null reference.','AssetDescriptor',{query:v.language})
+const imagePath = pub+'/pictograms/{id}/image'
+route('get',imagePath,'getPictogramImage','Read approved PNG bytes. A withdrawn or unavailable image returns 404.',null)
+paths[imagePath].get.responses[200].content = {'image/png':{schema:{type:'string',format:'binary'}}}
 route('get',pub+'/starter-boards','listStarterBoards','List available curated layouts.','Starters',{query:v.language})
 route('get',pub+'/starter-boards/basics','getBasics','Read the published Basics grid.','Starter',{query:v.language})
 route('post',s+'/starter-boards/basics/copy','copyStarter','Create a personal board from Basics.','Board',{body:'CopyStarter',status:201})

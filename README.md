@@ -5,6 +5,8 @@ with pictograms, text, and speech. The React + TypeScript + Vite starter lives a
 repository root. Phase 2 provides the PostgreSQL data model and its verification suite.
 Phase 3 added the Compose stack and Phase 4 added versioned authentication and resource access.
 Phase 5 adds board and tile editing, multilingual catalog services, explicitly saved phrases, and ordered favorites.
+Phase 6 adds a reviewed ten-word text catalog, an ARASAAC curator adapter, approved image delivery and public vocabulary caching. Asset publication awaits rights clearance for the intended use. [Provider integration and licensing](docs/architecture/arasaac.md)
+
 The React communication interface is planned. [AAC services and React contract](docs/architecture/aac-services.md) · [AAC OpenAPI](docs/openapi/aac.json). [Authentication and React contract](docs/architecture/authentication.md) · [Current handoff](docs/HANDOFF.md)
 
 ## Database design

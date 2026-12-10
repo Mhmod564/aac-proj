@@ -212,19 +212,20 @@ enum VocabularyKind {
 }
 
 model VocabularyEntry {
-  kind         VocabularyKind          @default(FRINGE)
-  published    Boolean                 @default(false)
-  favorites    Favorite[]
-  id           String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId      String?                 @map("owner_id") @db.Uuid
-  owner        User?                   @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  pictogramId  String?                 @map("pictogram_id") @db.Uuid
-  pictogram    Pictogram?              @relation(fields: [pictogramId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  translations VocabularyTranslation[]
-  categories   CategoryEntry[]
-  items        BoardItem[]
-  createdAt    DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  candidateAsset PictogramAsset?
+  kind           VocabularyKind          @default(FRINGE)
+  published      Boolean                 @default(false)
+  favorites      Favorite[]
+  id             String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId        String?                 @map("owner_id") @db.Uuid
+  owner          User?                   @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pictogramId    String?                 @map("pictogram_id") @db.Uuid
+  pictogram      Pictogram?              @relation(fields: [pictogramId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  translations   VocabularyTranslation[]
+  categories     CategoryEntry[]
+  items          BoardItem[]
+  createdAt      DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime                @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([ownerId])
   @@index([pictogramId])
@@ -248,6 +249,7 @@ model VocabularyTranslation {
 }
 
 model Pictogram {
+  asset            PictogramAsset?
   id               String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   ownerId          String?                @map("owner_id") @db.Uuid
   owner            User?                  @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -268,6 +270,18 @@ model Pictogram {
 
   @@index([ownerId])
   @@map("pictograms")
+}
+
+model PictogramAsset {
+  pictogramId String          @id @map("pictogram_id") @db.Uuid
+  pictogram   Pictogram       @relation(fields: [pictogramId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  entryId     String          @unique @map("entry_id") @db.Uuid
+  entry       VocabularyEntry @relation(fields: [entryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  content     Bytes
+  sha256      String          @db.VarChar(64)
+  approvedAt  DateTime?       @map("approved_at") @db.Timestamptz(3)
+
+  @@map("pictogram_assets")
 }
 
 model PictogramTranslation {

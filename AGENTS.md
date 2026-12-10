@@ -54,6 +54,8 @@ Read docs/architecture/authentication.md for protected routes. Keep its OpenAPI 
 in sync and run scripts/test-auth.sh on a disposable development stack for identity changes.
 For AAC changes read docs/architecture/aac-services.md and keep docs/openapi/aac.json in sync.
 Verify board replay, owner boundaries and grant checks with scripts/test-aac.sh on disposable PostgreSQL.
+For provider work, read docs/architecture/arasaac.md. Keep reviewed candidates separate from approved releases.
+Exercise asset publication and withdrawal with scripts/test-provider.sh against a disposable stack.
 Use existing package scripts and verify commands before adding them to documentation.
 Run relevant tests, lint, type checks, and phase-specific verification.
 Report changed files, verification evidence, and remaining issues at each phase end.

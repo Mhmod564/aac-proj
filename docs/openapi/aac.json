@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AAC core services",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Physical coordinates are zero-based from the top left. Locale fallback tries the requested language, English, Arabic and Hebrew. Private writes use the Phase 4 cookie, Origin and X-AAC-Request. Read the AAC service contract for replay and publication rules."
   },
   "servers": [
@@ -774,6 +774,103 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Pictogram"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/public/pictograms/{id}/asset": {
+      "get": {
+        "operationId": "getAssetDescriptor",
+        "summary": "Read credit, license, integrity and the local image reference. Legacy images may have a null reference.",
+        "security": [],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ar",
+                "he",
+                "en"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read credit, license, integrity and the local image reference. Legacy images may have a null reference.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDescriptor"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Http400"
+          },
+          "403": {
+            "$ref": "#/components/responses/Http403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Http404"
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/public/pictograms/{id}/image": {
+      "get": {
+        "operationId": "getPictogramImage",
+        "summary": "Read approved PNG bytes. A withdrawn or unavailable image returns 404.",
+        "security": [],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read approved PNG bytes. A withdrawn or unavailable image returns 404.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -3811,6 +3908,147 @@
         },
         "required": [
           "error"
+        ],
+        "additionalProperties": false
+      },
+      "AssetDescriptor": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "externalId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assetKey": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "creator": {
+            "type": "string"
+          },
+          "rightsHolder": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modificationNote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedLocale": {
+            "enum": [
+              "ar",
+              "he",
+              "en"
+            ]
+          },
+          "resolvedLocale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ar",
+                  "he",
+                  "en"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spokenText": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "imageUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "licenseUrl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attribution": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "externalId",
+          "assetKey",
+          "sha256",
+          "creator",
+          "rightsHolder",
+          "license",
+          "sourceUrl",
+          "modificationNote",
+          "requestedLocale",
+          "resolvedLocale",
+          "label",
+          "spokenText",
+          "imageUrl",
+          "licenseUrl",
+          "attribution"
         ],
         "additionalProperties": false
       }

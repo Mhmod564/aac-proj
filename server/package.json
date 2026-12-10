@@ -10,6 +10,7 @@
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "start": "node dist/src/main.js",
     "test": "vitest run tests/http.test.mjs",
+    "test:provider": "node --test tests/provider.unit.test.mjs tests/provider.postgres.test.mjs",
     "test:aac": "node --test tests/aac.unit.test.mjs tests/aac.postgres.test.mjs",
     "test:auth": "node --test tests/auth.unit.test.mjs tests/auth.postgres.test.mjs",
     "test:postgres": "node --test tests/postgres.test.mjs"

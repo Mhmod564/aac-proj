@@ -10,6 +10,7 @@ after(() => pool.end())
 const migrationName = '20261209000100_aac_foundation'
 const authenticationSql = await readFile(new URL('../prisma/migrations/20261210000100_authentication/migration.sql', import.meta.url), 'utf8')
 const aacSql = await readFile(new URL('../prisma/migrations/20261210000200_aac_services/migration.sql', import.meta.url), 'utf8')
+const providerSql = await readFile(new URL('../prisma/migrations/20261210000300_provider_assets/migration.sql', import.meta.url), 'utf8')
 const reviewed = await readFile(new URL('../prisma/migrations/' + migrationName + '/migration.sql', import.meta.url), 'utf8')
 
 // Use PostgreSQL's own deparser on both schemas so constraint and index definitions,
@@ -40,7 +41,7 @@ test('Prisma ledger and all database constraint, index and trigger definitions m
   const client = await pool.connect()
   try {
     const sqlByName = new Map([[migrationName,reviewed],['20261210000100_authentication',authenticationSql],
-      ['20261210000200_aac_services',aacSql]])
+      ['20261210000200_aac_services',aacSql],['20261210000300_provider_assets',providerSql]])
     const { rows } = await client.query('SELECT migration_name, checksum, finished_at, rolled_back_at FROM public._prisma_migrations')
     assert.equal(rows.length,sqlByName.size)
     for (const row of rows) {
@@ -54,6 +55,7 @@ test('Prisma ledger and all database constraint, index and trigger definitions m
     await client.query(reviewed)
     await client.query(authenticationSql)
     await client.query(aacSql)
+    await client.query(providerSql)
     const expected = await catalog(client, 'aac_reference')
     assert.deepEqual(deployed, expected)
     const counts = Object.groupBy(deployed, row => row.kind)
@@ -92,6 +94,32 @@ test('Phase 5 upgrades populated Phase 4 rows and enforces new ownership rules',
       ['INSERT INTO favorites(owner_id,entry_id) VALUES ($1,$2)',[owner,privateEntry]],
     ]) await assert.rejects(client.query(sql,params),{code:'23514'})
   } finally { client.release(true) }
+})
+
+test('provider migration preserves a populated Phase 5 board, tile, favorite and completed receipt', async () => {
+  const connection = await pool.connect()
+  try {
+    await connection.query('CREATE SCHEMA provider_upgrade_fixture')
+    await connection.query('SET search_path TO provider_upgrade_fixture, pg_catalog')
+    await connection.query(reviewed)
+    await connection.query(authenticationSql)
+    await connection.query(aacSql)
+    const fixture = async (sql, params=[]) => (await connection.query(sql,params)).rows[0].id
+    const owner = await fixture('INSERT INTO users DEFAULT VALUES RETURNING id')
+    const word = await fixture('INSERT INTO vocabulary_entries(published) VALUES(true) RETURNING id')
+    const board = await fixture("INSERT INTO communication_boards(owner_id,title,locale,direction,rows,columns,revision) VALUES ($1,'Fixture','he','RTL',2,2,7) RETURNING id",[owner])
+    await fixture('INSERT INTO board_items(board_id,board_rows,board_columns,row,"column",entry_id) VALUES ($1,2,2,1,0,$2) RETURNING id',[board,word])
+    await fixture('INSERT INTO favorites(owner_id,entry_id,position) VALUES ($1,$2,2) RETURNING id',[owner,word])
+    await fixture("INSERT INTO mutation_receipts(actor_id,subject_id,operation_id,target_id,request_digest,result_revision,expires_at) VALUES ($1,$1,$2,$3,repeat('a',64),7,now()+interval '31 days') RETURNING id",[owner,randomUUID(),board])
+    const snapshot = async () => (await connection.query(`SELECT to_jsonb(b) AS board,to_jsonb(i) AS tile,
+      to_jsonb(f) AS favorite,to_jsonb(r) AS receipt FROM communication_boards b JOIN board_items i ON i.board_id=b.id
+      JOIN favorites f ON f.entry_id=i.entry_id JOIN mutation_receipts r ON r.target_id=b.id`)).rows
+    const original = await snapshot()
+    assert.equal(original.length,1)
+    await connection.query(providerSql)
+    assert.deepEqual(await snapshot(),original)
+    assert.equal((await connection.query('SELECT count(*)::int AS n FROM pictogram_assets')).rows[0].n,0)
+  } finally { connection.release(true) }
 })
 
 // Wait for the second backend to be blocked by the first before releasing the winner.

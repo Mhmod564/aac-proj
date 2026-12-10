@@ -1,5 +1,7 @@
 import express, { Router, type Request, type Response } from 'express'
 import type { PrismaClient } from '../../../generated/prisma/client.js'
+import { publicImage } from '../arasaac/assets.js'
+import { publicVocabulary, publicWord } from './public-catalog.js'
 import { authenticate } from '../auth/http.js'
 import type { AuthService, Tx } from '../auth/service.js'
 import { withSubjectAccess } from './service.js'
@@ -14,10 +16,16 @@ export function publicRoutes({ db, cache }: AacInfrastructure) {
   const r = Router()
   const read = <T>(work: (tx: Tx) => Promise<T>) => db.$transaction(work, { isolationLevel: 'RepeatableRead' })
   r.get('/categories', async (req, res) => res.json(await read(tx => catalog.categories(tx, null, v.categoryQuery.parse(req.query)))))
-  r.get('/vocabulary', async (req, res) => res.json(await read(tx => catalog.vocabulary(tx, null, v.vocabularyQuery.parse(req.query)))))
-  r.get('/vocabulary/:id', async (req, res) => res.json(await read(tx => catalog.entryDetails(tx, null,
+  r.get('/vocabulary', async (req, res) => res.json(await read(tx => publicVocabulary(tx, cache, v.vocabularyQuery.parse(req.query)))))
+  r.get('/vocabulary/:id', async (req, res) => res.json(await read(tx => publicWord(tx, cache,
     v.id.parse(req.params.id), v.language.parse(req.query).locale ?? 'en'))))
   r.get('/pictograms/:id', async (req, res) => res.json(await read(tx => catalog.publicPicture(tx, cache, v.id.parse(req.params.id), v.language.parse(req.query).locale ?? 'en'))))
+  r.get('/pictograms/:id/asset', async (req, res) => res.json(await read(tx =>
+    catalog.assetDescriptor(tx,cache,v.id.parse(req.params.id),v.language.parse(req.query).locale ?? 'en'))))
+  r.get('/pictograms/:id/image', async (req, res) => {
+    const bytes = await read(tx => publicImage(tx,v.id.parse(req.params.id)))
+    res.type('image/png').send(bytes)
+  })
   r.get('/starter-boards', async (req, res) => {
     const board = await read(tx => basics(tx, v.language.parse(req.query).locale ?? 'en'))
     res.json({ items: board ? [board] : [] })

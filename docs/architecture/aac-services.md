@@ -59,6 +59,10 @@ Select `ar`, `he` or `en`. Resolution tries the requested language, then English
 
 Personal word edits replace all editable fields, translations and category memberships. Include the full desired set, with at most one translation per locale. The vocabulary ID survives edits. Add or remove a public or personal word's membership in a personal category using its entries endpoint. Public curation remains a trusted data operation. Provider imports can populate the existing provenance fields and publish through the same read contracts.
 
+### Pictogram assets
+
+Use the pictogram ID to read its public asset descriptor. A managed release provides a same-origin PNG URL, integrity hash, license link and export credit. Render the localized tile label during loading, on a missing image, or after withdrawal. Continue paging and searching the local public vocabulary service during provider outages. The text starter has ten words and the guest Basics layout has three fixed tiles. [ARASAAC and caching contract](arasaac.md) · [OpenAPI](../openapi/aac.json)
+
 ## Phrases and favorites
 
 Only an explicit phrase save writes sentence text. Clients compose, speak and search without creating a communication history. Send the current revision with edits and deletes. Favorite membership is unique per owner and vocabulary entry. Repeated adds return the original favorite. Reorder with a nonnegative position. Positions may tie and are ordered by ID. Repeated deletes are idempotent. Old pictogram and saved-phrase favorites keep their original target IDs.
