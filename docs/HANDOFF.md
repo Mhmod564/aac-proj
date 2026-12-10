@@ -1,8 +1,8 @@
 # AAC Communication Platform handoff
 
-Repository snapshot taken on 10 December 2026 at `b025da1`. Phase 2 is complete.
-Phase 3 infrastructure is implemented in source and has passed local checks. Live
-infrastructure verification remains open. Resume with Phase 3 closeout on `develop`.
+Updated on 10 December 2026 at `ded9911` on `develop`, with the Phase 3 fixes in the
+working tree. Phase 2 is complete. Phase 3 local and live infrastructure verification
+passed in Ubuntu WSL. The changes are ready for review and await approval.
 
 ## 1. Project overview
 
@@ -30,7 +30,7 @@ queries to the authorized subject. [Engineering instructions](../AGENTS.md) · [
 | --- | --- |
 | Initial repository setup | Complete as a baseline. The React/Vite starter, server schema tooling, and architecture notes are in history. |
 | Phase 2 · Database foundation | Complete in `eb42a29`. The Prisma model, SQL migration, and six PGlite integrity tests exist. All six tests passed during this handoff. |
-| Phase 3 · Infrastructure | Implemented in `b025da1`, verification in progress. Local package checks and Compose configuration validation passed. Live container, PostgreSQL, Redis, and deployed migration checks are open. |
+| Phase 3 · Infrastructure | Implemented in `b025da1`. Local checks passed in the first handoff. The 10 December 2026 closeout passed both live Compose configurations, PostgreSQL migration and concurrency, Redis outage and recovery, repeatable seeding, and backend integration. Three fixes await approval. |
 | Phase 4 · Identity and access | Pending. Login identities, password hashes, refresh token families, recovery, and account provisioning are assigned to Phase 4. The schema already has account IDs, role assignments, and structural grants. |
 | AAC product and design | Initial Figma design work is reported in the project brief. React AAC screens, catalog and board APIs, product speech, and offline workflows remain pending. Later phase numbers are unspecified in the repository. |
 
@@ -60,19 +60,23 @@ and use the checks below for the current Phase 3 evidence. [README](../README.md
 - **Seed.** A transactional script uses stable IDs to add the public, text-only
   **Basics** category and **Yes**, **No**, and **Help** in Arabic, Hebrew, and English.
   The script handles duplicate rows and checks for private ID collisions. Compose startup
-  has no seed step. Live seed execution and repeatability remain unverified. [Seed](../server/prisma/seed.mjs)
+  has no seed step. Two live runs on the disposable development database preserved
+  the rows, identifiers, memberships, and translations. [Seed](../server/prisma/seed.mjs)
 - **Redis.** The cache wrapper keys entries by kind, revision, locale, and ID in a public
   namespace, applies a configurable TTL (default 900 seconds), and falls back to the
   caller's primary loader on disabled cache, misses, invalid values, or connection failure.
   It supports explicit invalidation. Health and test paths use the wrapper. A public
-  catalog service still needs to supply the revision and loader. [Cache adapter](../server/src/infrastructure/cache.ts)
+  catalog service still needs to supply the revision and loader. The Compose config lives
+  in a root-owned directory readable by the Redis service so container restarts can
+  regenerate it. [Cache adapter](../server/src/infrastructure/cache.ts)
 - **Docker.** The base Compose file defines frontend, backend, PostgreSQL, and Redis.
   Only the frontend port is published, on loopback (default 5173). PostgreSQL and Redis
   share an internal network with the backend. PostgreSQL uses a named volume. Redis
   requires a password and is configured as an evictable, non-persistent cache. The
   production override selects the built frontend served by Nginx and the backend image
   built with production dependencies. Development and production frontends proxy health
-  and API paths. [Compose](../compose.yaml) · [Production override](../compose.production.yaml) · [Nginx](../deploy/frontend.conf)
+  and API paths. Nginx resolves the backend through Docker DNS at request time so the
+  static app can start before the backend is available. [Compose](../compose.yaml) · [Production override](../compose.production.yaml) · [Nginx](../deploy/frontend.conf)
 - **Database roles and startup.** PostgreSQL initialization creates separate
   `aac_migrate` and `aac_app` roles. Both backend image targets invoke the startup
   script, which runs the locked Prisma deploy command with the migration role, applies
@@ -83,16 +87,16 @@ and use the checks below for the current Phase 3 evidence. [README](../README.md
 
 ## 4. Git status and delivery rules
 
-- Active branch at inspection was `develop`. Local `origin/develop` and `HEAD` pointed
-  to `b025da1183a09c3e4e69f778db4fbb39991a59f4` (`second commit`, 9 December 2026).
+- `develop` was clean at `ded991134114842b2a428df5b47beeb174a85092` (`handoff commit file`,
+  10 December 2026). Local `origin/develop` pointed to `b025da1` (`second commit`,
+  9 December 2026), so the local branch was one commit ahead.
 - Earlier commits are `eb42a29` (Phase 2 schema and integrity checks), `d8d17e1` (initial
   engineering docs and schema tooling), and `6a6fcb7` (React/Vite baseline, also local `main`).
-- The working tree and index were clean before this documentation pass. This pass leaves
-  only the new `docs/HANDOFF.md` and the edited `AGENTS.md` as uncommitted changes.
+- The closeout leaves three fixes and this handoff update uncommitted on `develop`.
   Recheck the branch, commit, and worktree at the start of every session.
 - Work on `develop` only. Keep `main` and its history untouched. Never force-push.
-  Get explicit approval before advancing phases and before committing or pushing these
-  documentation changes. [Engineering instructions](../AGENTS.md)
+  Wait for explicit approval before committing or pushing the closeout or beginning
+  Phase 4. [Engineering instructions](../AGENTS.md)
 
 ## 5. Figma and approved visual direction
 
@@ -155,51 +159,48 @@ claiming offline speech for a given locale or device. [Preferences model](../ser
 
 | Area | Open work or finding |
 | --- | --- |
-| Phase 3 runtime evidence | Validate clean development and production builds on a Docker-enabled host. Prove proxy health, PostgreSQL migration and runtime roles, ledger and SQL parity, transaction races, Redis outage/recovery and TTL, seed repeatability, and readiness behavior. The WSL Docker daemon socket denied the current account, and non-interactive sudo requires a password. |
+| Existing WSL stack | The pre-existing `aacproj` Redis container was in a restart loop at the end of verification. The fixes were tested in separate Compose projects. The existing stack was outside the test scope, and applying the verified Redis configuration there awaits approval. |
 | Deployment | Plan the single migration step and secrets injection for a deployed environment. Verify backup and restore, network exposure, and proxy logging before hosting private AAC APIs. The current Nginx configuration has no AAC-specific access logging policy. |
 | Identity and authorization | Confirm the identity, session rotation, recovery, and provisioning design. Build authenticated owner and delegate policies and test grant lifecycle, subject isolation, and admin boundaries. |
 | AAC app and catalog | Finish category illustrations and visual refinements. Review Figma with access, select rights-cleared pictograms, and define publication and attribution rules. Build the actual UI, catalog, boards, editor, composer, phrases, and favorites. |
 | Speech and offline | Confirm provider and device coverage, voice category mapping, preview, and settings. Agree on trusted-device unlock, offline duration, and receipt retention. Implement packs, local speech, revision checks, replay, conflict handling, and logout cleanup. |
 
-## 9. Next phase and acceptance criteria
+## 9. Phase 3 acceptance and approval
 
-Resume at **Phase 3 live infrastructure verification**. Confirm `develop` and the
-working tree, use a Docker-enabled environment and an isolated local Compose project
-with synthetic data, and record the results before requesting approval for Phase 4.
+Live verification passed on 10 December 2026 using Ubuntu 24.04 under WSL, Docker Engine
+29.1.3, Compose 2.40.3, Node 24.24.0, PostgreSQL 17.12, Redis 7.4.12, Prisma 7.10.1, and
+Nginx 1.30.6. The default WSL account lacked Docker socket access. Verification used the
+WSL root account with permission, temporary credentials, separate development and production
+projects, and disposable databases. The successful rerun kept WSL active and staged the
+source in `/var/tmp` after a `/tmp` bind source became invalid across a WSL restart.
 
-1. **Verify development and production startup.** With the checked-in Compose files and
-   local generated secrets, build and start both variants. Verify the frontend serves
-   the starter and proxies `/health/live` and `/health/ready`. Accept when liveness
-   returns 200, readiness returns 200 on a migrated database and 503 when it is
-   unavailable, and only the loopback frontend port is published. Check that the app
-   role lacks schema creation privileges, startup uses the migration role, and the app
-   process starts without the migration URL.
-2. **Verify the migration and seed on disposable data.** Run the repository's PostgreSQL
-   check from the development stack. Accept when deployment twice and migration status
-   pass, the ledger checksum and SQL constraints, indexes, functions, and triggers match
-   the reviewed migration, and the stale-board-edit and duplicate-operation races pass.
-   Run the starter seed twice against an isolated migrated database and confirm one
-   public category and three text-only entries, with one label per locale and stable
-   memberships. [PostgreSQL checks](../scripts/test-postgres.sh) · [Seed](../server/prisma/seed.mjs)
-3. **Verify Redis failure and recovery.** Run the Redis drill against the disposable
-   development stack. Accept when normal cache hits, invalidation, and TTL are observed,
-   Redis failure leaves readiness at 200 with PostgreSQL ready and the cache loader
-   working, and Redis recovery restores cache hits without replacing the backend container.
-   [Redis drill](../scripts/test-redis.sh)
-4. **Close Phase 3 with evidence.** Record the environment, commands, outcomes, and any
-   remaining gaps. Confirm deployment requirements including migrate-once responsibility
-   before calling a deployment ready. Update this handoff when the phase gates are met.
-5. **After explicit approval, begin Phase 4.** Review and approve the identity and
-   session design first. Use a separate forward migration for identity and rotation
-   tables, then implement the approved identity lifecycle and protected `/api/v1`
-   routes with bounded DTOs. Require evidence for login/session rotation and revocation,
-   account recovery and provisioning, owner isolation, live accepted grant scope, and
-   the separation of account administration from board access.
+| Check | Observed result |
+| --- | --- |
+| Development and production Compose | Fresh builds and startup passed for both variants. Only the frontend port was published on loopback. The data network was internal. Vite served the starter and Nginx served the compiled app and its JavaScript bundle. |
+| Live backend integration | Through both proxies, liveness was 200, migrated readiness was 200, and an unknown `/api/v1` route returned the expected JSON 404 with its request ID. Stopping PostgreSQL made readiness return 503 while liveness stayed 200. Restarting PostgreSQL restored readiness without a backend restart. |
+| Runtime and migration roles | Both live backend processes used `aac_app` and had the migration URL removed from their process environment. The runtime role had board DML and the intended ledger column access, and lacked schema or database creation and ledger update privileges. `aac_migrate` owned the ledger, which had one successful foundation migration. |
+| PostgreSQL deploy, parity, and races | The first deploy applied the foundation, the second found nothing pending, and status was up to date. Nine live PostgreSQL tests passed, including ledger checksum and parity for 53 constraints, 49 indexes, 29 triggers, and five functions. Contending board edits rejected the stale revision and competing operation reservations stored one receipt. The disposable test database was removed. |
+| Starter seed | Two runs produced one public category, three public text-only entries, three memberships, and three labels per entry. The category also had all three translations. The second run preserved IDs, memberships, and values. |
+| Redis | Anonymous reads required authentication. The drill passed for read-through hits, explicit invalidation, TTL expiry, fallback with Redis stopped, and cache recovery after restart. Readiness stayed at 200 with PostgreSQL ready, and the backend container was retained. |
+| Production proxy recovery | Nginx started and served the compiled app while the backend was stopped. The health proxy returned 502 during the outage and recovered after the backend started, without replacing or restarting Nginx. |
+
+The initial live run exposed three defects. The PostgreSQL catalog parity test now discards
+its connection after changing its session search path. Redis now regenerates its config in
+a dedicated directory on restart. Nginx now resolves the backend using Docker DNS when
+proxying a request. Targeted ESLint and Git whitespace checks passed for the changes.
+The disposable Compose projects, volumes, and temporary files were removed.
+[PostgreSQL test](../server/tests/postgres.test.mjs) · [Compose](../compose.yaml) · [Nginx](../deploy/frontend.conf)
+
+**Approval gate.** The next session should check `develop` and review the closeout diff.
+Wait for approval before committing or pushing the changes or starting Phase 4. The
+one-shot migration runner, deployment secret handling, and backup/restore rehearsal in
+Section 8 remain deployment work.
 
 ## 10. Verified commands
 
-Verification used Node 24.18.0 and npm 11.16.0 on Windows, and the Compose 2.40.3 CLI
-in Ubuntu 24.04 under WSL. Use Node 24 and the repo's own locks.
+The earlier local checks used Node 24.18.0 and npm 11.16.0 on Windows. Live Compose and
+service checks used the Ubuntu WSL environment documented in Section 9. Use Node 24 and
+the repo's own locks.
 
 | Directory | Command | Handoff result |
 | --- | --- | --- |
@@ -213,12 +214,16 @@ in Ubuntu 24.04 under WSL. Use Node 24 and the repo's own locks.
 | Root | `node scripts/setup-env.mjs` | Passed with an existing local `.env`, which it reused without overwriting. |
 | Root in a Docker Compose shell | `docker compose config --quiet` | Development configuration passed static validation. |
 | Root in a Docker Compose shell | `docker compose -f compose.yaml -f compose.production.yaml config --quiet` | Merged production configuration passed static validation. |
+| Isolated WSL Compose project | `docker compose --progress plain up -d --build --wait --wait-timeout 120` | Development images built and all services reached healthy status. |
+| Isolated WSL Compose project | `docker compose -f compose.yaml -f compose.production.yaml --progress plain up -d --build --wait --wait-timeout 120` | Production images built and all services reached healthy status. |
+| Isolated WSL development project | `sh scripts/test-postgres.sh` | Deploy twice, status, ledger and catalog parity, and nine live tests passed. |
+| Isolated WSL development project | `docker compose exec -T backend node prisma/seed.mjs` | Passed twice with identical database results. |
+| Isolated WSL development project | `sh scripts/test-redis.sh` | Cache hits, expiry, invalidation, outage fallback, and recovery passed. |
 
-The locked `prisma migrate deploy` and `prisma migrate status` invocations are in
-the checked-in startup and PostgreSQL verification scripts. Their live execution remains
-pending. The standalone PostgreSQL suite requires a disposable
-`aac_phase3_test_<number>` database. The existing test script creates and drops that
-database. Use both infrastructure drills on a disposable development stack.
+The locked `prisma migrate deploy` and `prisma migrate status` invocations passed
+against a disposable PostgreSQL database in the checked-in integration script. The
+standalone suite uses a disposable `aac_phase3_test_<number>` database that the script
+creates and drops. Use both infrastructure drills on a disposable development stack.
 [Backend startup](../server/scripts/start.sh) · [PostgreSQL checks](../scripts/test-postgres.sh) · [Redis drill](../scripts/test-redis.sh)
 
 ## 11. Important architectural and security decisions

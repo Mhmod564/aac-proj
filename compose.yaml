@@ -79,9 +79,10 @@ services:
       - |
         case "$$REDISCLI_AUTH" in *[!a-fA-F0-9]*|'') exit 1;; esac
         umask 077
-        printf 'requirepass %s\nsave ""\nappendonly no\nmaxmemory 64mb\nmaxmemory-policy allkeys-lru\n' "$$REDISCLI_AUTH" > /tmp/aac-redis.conf
-        chown redis:redis /tmp/aac-redis.conf
-        exec docker-entrypoint.sh redis-server /tmp/aac-redis.conf
+        install -d -m 0750 -o root -g redis /tmp/aac-redis
+        printf 'requirepass %s\nsave ""\nappendonly no\nmaxmemory 64mb\nmaxmemory-policy allkeys-lru\n' "$$REDISCLI_AUTH" > /tmp/aac-redis/redis.conf
+        chown redis:redis /tmp/aac-redis/redis.conf
+        exec docker-entrypoint.sh redis-server /tmp/aac-redis/redis.conf
     networks: [data]
     restart: unless-stopped
     healthcheck:

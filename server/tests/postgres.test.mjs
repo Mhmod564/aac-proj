@@ -50,7 +50,10 @@ test('Prisma ledger and all database constraint, index and trigger definitions m
     assert.deepEqual(deployed, expected)
     const counts = Object.groupBy(deployed, row => row.kind)
     t.diagnostic(Object.entries(counts).map(([kind, values]) => values.length + ' ' + kind).join(', '))
-  } finally { client.release() }
+  } finally {
+    // Catalog comparison changes the session search path.
+    client.release(true)
+  }
 })
 
 // Wait for the second backend to be blocked by the first before releasing the winner.
