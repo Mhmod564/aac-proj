@@ -12,13 +12,13 @@ const localized = labels => Object.entries(labels).map(([locale, label]) => ({ l
 try {
   await database.prisma.$transaction(async tx => {
     const category = await tx.category.upsert({
-      where: { id: categoryId }, update: {}, create: { id: categoryId },
+      where: { id: categoryId }, update: {}, create: { id: categoryId, published: true },
     })
     if (category.ownerId !== null) throw Error('Starter category ID is in use')
     await tx.categoryTranslation.createMany({ skipDuplicates: true,
       data: localized({ ar: 'أساسيات', he: 'מילים בסיסיות', en: 'Basics' }).map(row => ({ ...row, categoryId })) })
     for (const [id, labels] of entries) {
-      const entry = await tx.vocabularyEntry.upsert({ where: { id }, update: {}, create: { id } })
+      const entry = await tx.vocabularyEntry.upsert({ where: { id }, update: {}, create: { id, kind: 'CORE', published: true } })
       if (entry.ownerId !== null) throw Error('Starter entry ID is in use')
       await tx.vocabularyTranslation.createMany({ skipDuplicates: true,
         data: localized(labels).map(row => ({ ...row, entryId: id })) })

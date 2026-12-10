@@ -52,6 +52,8 @@ Protect private offline storage, clear it on logout, and preserve unresolved dra
 Use /api/v1, explicit DTOs, bounded inputs, and centralized errors.
 Read docs/architecture/authentication.md for protected routes. Keep its OpenAPI contract
 in sync and run scripts/test-auth.sh on a disposable development stack for identity changes.
+For AAC changes read docs/architecture/aac-services.md and keep docs/openapi/aac.json in sync.
+Verify board replay, owner boundaries and grant checks with scripts/test-aac.sh on disposable PostgreSQL.
 Use existing package scripts and verify commands before adding them to documentation.
 Run relevant tests, lint, type checks, and phase-specific verification.
 Report changed files, verification evidence, and remaining issues at each phase end.

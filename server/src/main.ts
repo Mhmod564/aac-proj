@@ -12,7 +12,7 @@ const cache = openCatalogCache(config.REDIS_URL, config.CACHE_TTL_SECONDS, logge
 let draining = false
 const app = createApp({ database: database.ready, cache: cache.status, draining: () => draining }, logger, {
   service: authService(database.prisma, config.AUTH_SECRET), origin: config.APP_ORIGIN,
-})
+}, { db: database.prisma, cache })
 const server = app.listen(config.PORT, '0.0.0.0', () => logger.info({ port: config.PORT }, 'Backend listening'))
 server.requestTimeout = 15000
 server.headersTimeout = 10000

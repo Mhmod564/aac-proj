@@ -1,7 +1,8 @@
 # Phase 2 database design
 
 Phase 4 adds a separate identity migration and implements protected board metadata and
-grant operations. This document records the Phase 2 foundation and synchronization design.
+grant operations. Phase 5 adds publication, category hierarchy, vocabulary kind and ordered vocabulary favorites.
+The current API implements board replay and online catalog editing. This document also records the foundation and planned device synchronization design. [AAC services](aac-services.md)
 [Authentication architecture](authentication.md)
 
 ## Data boundary
@@ -9,7 +10,7 @@ grant operations. This document records the Phase 2 foundation and synchronizati
 PostgreSQL owns durable state. Prisma describes the relational model. The reviewed SQL
 migration also carries checks, immutable ownership, and transaction constraints.
 The existing React app stays at the root. The server package contains schema tooling.
-Redis is optional for future public catalog reads. It has no role in identity,
+Redis is optional for public catalog reads. It has no role in identity,
 authorization, revisions, conflict handling, or offline storage.
 
 A User is an account identifier. Profile and preference records are optional 1:1 rows.
@@ -39,7 +40,7 @@ phrase/favorite access or modification of account and personal preferences.
 Guardianship and substitute decision-making need a separate authority model.
 The initial private offline enrollment is for an AAC owner's trusted device only.
 
-A null catalog owner means public. Private references may target public content or
+A null catalog owner identifies global content. Phase 5 additionally requires publication and translated content for public reads. Private references may target public content or
 content belonging to the same owner. Public content may reference public content only.
 A board and a phrase always have one owner. Board coordinates and category memberships
 belong to their parent. SQL enforces ownership compatibility for references and forbids
@@ -50,7 +51,7 @@ Search and translation fallback must disclose the selected language. Separate UI
 board vocabulary locale, and speech locale. Treat the board direction as an explicit editor
 choice. Coordinates count from the physical top-left regardless of document direction.
 
-The future API must enforce the actor checks above. The schema is not a login system
+The AAC service enforces the actor checks above. The schema is not a login system
 or a database policy for untrusted clients. Clients must never receive DB credentials.
 For writes, lock the grant and recheck actor, role, acceptance, expiry, revocation, and
 subject in the transaction that mutates data. Apply ownership filters before returning
@@ -86,7 +87,7 @@ reads or snapshots. Never treat a client-supplied owner or scope as proof of acc
    keys, query state and speech buffers across tabs after addressing unsynced edits.
    Losing network access cannot instantly revoke an offline copy. Agree the unlock method
    and maximum offline duration before enabling private downloads. Keep public boards available.
-8. Proposed retry horizon is 30 days. Retain receipts beyond that horizon with a safety
+8. The board operations retry horizon is 30 days. Retain receipts beyond that horizon with a safety
    margin. Reject expired operations before applying them, and require a fresh snapshot
    and explicit reconciliation when a device exceeds the horizon. Never automatically submit
    an expired draft as a new operation. Set final retention with the device policy.
@@ -96,8 +97,7 @@ reads or snapshots. Never treat a client-supplied owner or scope as proof of acc
 Add authentication and rotation tables in a separate migration after the identity design.
 Add purpose-specific consent and bounded aggregates only after retention, withdrawal,
 and representative authority are defined. More locales can extend the enum through
-a migration. Server-side board sharing across owners, custom media upload, hierarchical
-categories, realtime editing, device enrollment, and change feeds are future additions.
+a migration. Server-side board sharing across owners, custom media upload, realtime editing, device enrollment, and change feeds are future additions.
 Keep provider identity and license metadata on pictograms from the first import.
 Public catalog curation must verify redistribution rights before publishing assets.
-Provider lookups, seed assets, APIs, Redis and deployment processes come in later phases.
+The Phase 5 services expose the seeded catalog through versioned APIs. Provider integration, asset distribution and production deployment work remain pending.

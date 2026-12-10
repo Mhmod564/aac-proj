@@ -98,8 +98,10 @@ export function authService(db: PrismaClient, secret: string) {
         if (rows.length) await tx.authSession.updateMany({ where: { userId: rows[0].user_id, revokedAt: null }, data: { revokedAt: new Date() } })
       })
     },
-    authorized<T>(actor: Principal, work: (tx: Tx) => Promise<T>) {
-      return db.$transaction(async tx => { await requireSession(tx, actor); return work(tx) })
+    operationDigest: (canonical: string) => keys.fingerprint('aac-board-operation-v1', canonical),
+    authorized<T>(actor: Principal, work: (tx: Tx) => Promise<T>, snapshot = false) {
+      return db.$transaction(async tx => { await requireSession(tx, actor); return work(tx) },
+        snapshot ? { isolationLevel: 'RepeatableRead' } : undefined)
     },
   }
 }

@@ -4,12 +4,13 @@ import { ZodError } from 'zod'
 import { ApiError } from './modules/auth/security.js'
 import { authRoutes, browserPolicy } from './modules/auth/http.js'
 import { userRoutes } from './modules/users/routes.js'
+import { publicRoutes, subjectRoutes, type AacInfrastructure } from './modules/aac/routes.js'
 import type { AuthService } from './modules/auth/service.js'
 import helmet from 'helmet'
 import type { Logger } from 'pino'
 import { healthRoutes, type HealthChecks } from './modules/health/routes.js'
 
-export function createApp(checks: HealthChecks, logger: Logger, auth?: { service: AuthService, origin: string }) {
+export function createApp(checks: HealthChecks, logger: Logger, auth?: { service: AuthService, origin: string }, aac?: AacInfrastructure) {
   const app = express()
   app.disable('x-powered-by')
   app.use(helmet())
@@ -29,6 +30,10 @@ export function createApp(checks: HealthChecks, logger: Logger, auth?: { service
     app.use('/api/v1', browserPolicy(auth.origin))
     app.use('/api/v1/auth', authRoutes(auth.service))
     app.use('/api/v1/users', userRoutes(auth.service))
+    if (aac) {
+      app.use('/api/v1/public', publicRoutes(aac))
+      app.use('/api/v1/subjects/:subject', subjectRoutes(auth.service))
+    }
   }
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', requestId: res.locals.requestId } })
@@ -39,11 +44,12 @@ export function createApp(checks: HealthChecks, logger: Logger, auth?: { service
       : _err instanceof ZodError || _err?.type === 'entity.parse.failed' ? 400
       : _err?.type === 'entity.too.large' ? 413
       : _err?.type === 'encoding.unsupported' || _err?.type === 'charset.unsupported' ? 415
-      : _err?.code === 'P2002' ? 409 : 500
+      : ['P2002', 'P2003', 'P2034'].includes(_err?.code) ? 409 : 500
     if (status !== 500) {
       const code = _err instanceof ApiError ? _err.code : status === 409 ? 'CONFLICT' : 'INVALID_REQUEST'
       if (status === 429) res.set('Retry-After', '600')
-      res.status(status).json({ error: { code, requestId: res.locals.requestId } })
+      res.status(status).json({ error: { code, requestId: res.locals.requestId,
+        ...(_err instanceof ApiError && _err.currentRevision !== undefined && { currentRevision: _err.currentRevision }) } })
       return
     }
     logger.error({ requestId: res.locals.requestId }, 'Request failed')

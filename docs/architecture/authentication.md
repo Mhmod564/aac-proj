@@ -32,8 +32,7 @@ caches, and telemetry.
    offline copy. Losing both factors requires a separate proof-of-ownership process.
 5. At logout, resolve unsynced drafts, revoke the session online, and clear private
    device state across tabs. An offline client can lock locally and confirm revocation
-   on reconnect. The React shell remains accessible to guests. The current seed
-   contains public vocabulary and no published public board record.
+   on reconnect. The React shell remains accessible to guests. Phase 5 serves the guest Basics layout from explicitly published seed vocabulary.
 
 ## Backend policy
 
@@ -41,7 +40,7 @@ Access JWTs use JOSE with a pinned algorithm, issuer, audience, token type, issu
 time, and expiry. Protected operations lock and check the live PostgreSQL session.
 Board access checks the owner or the subject's accepted, unexpired, unrevoked grant
 and both enabled role assignments. Only EDIT permits a delegate to rename a board.
-Writes scope the board to the subject and compare its revision. The rename endpoint is online-only. Keep offline edits as drafts until the replay protocol is implemented. Only owners invite or
+Writes scope the board to the subject and compare its revision. The rename endpoint is online-only. Use the Phase 5 board operations endpoint for replayable edits. Only owners invite or
 revoke. Only the named delegate can accept. Share the returned invitation ID with
 that delegate out of band. Administrative account privileges confer no board access.
 

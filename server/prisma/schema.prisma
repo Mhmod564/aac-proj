@@ -161,6 +161,10 @@ model BoardItem {
 }
 
 model Category {
+  published    Boolean               @default(false)
+  parentId     String?               @map("parent_id") @db.Uuid
+  parent       Category?             @relation("CategoryTree", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  children     Category[]            @relation("CategoryTree")
   id           String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   ownerId      String?               @map("owner_id") @db.Uuid
   owner        User?                 @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -170,6 +174,7 @@ model Category {
   updatedAt    DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([ownerId])
+  @@index([parentId])
   @@map("categories")
 }
 
@@ -201,7 +206,15 @@ model CategoryEntry {
   @@map("category_entries")
 }
 
+enum VocabularyKind {
+  CORE
+  FRINGE
+}
+
 model VocabularyEntry {
+  kind         VocabularyKind          @default(FRINGE)
+  published    Boolean                 @default(false)
+  favorites    Favorite[]
   id           String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   ownerId      String?                 @map("owner_id") @db.Uuid
   owner        User?                   @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
@@ -215,6 +228,7 @@ model VocabularyEntry {
 
   @@index([ownerId])
   @@index([pictogramId])
+  @@index([ownerId, kind, id])
   @@map("vocabulary_entries")
 }
 
@@ -286,20 +300,26 @@ model Phrase {
 }
 
 model Favorite {
-  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId     String     @map("owner_id") @db.Uuid
-  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  phraseId    String?    @map("phrase_id") @db.Uuid
-  phrase      Phrase?    @relation(fields: [phraseId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  pictogramId String?    @map("pictogram_id") @db.Uuid
-  pictogram   Pictogram? @relation(fields: [pictogramId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  position    Int              @default(0)
+  entryId     String?          @map("entry_id") @db.Uuid
+  entry       VocabularyEntry? @relation(fields: [entryId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  id          String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String           @map("owner_id") @db.Uuid
+  owner       User             @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  phraseId    String?          @map("phrase_id") @db.Uuid
+  phrase      Phrase?          @relation(fields: [phraseId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  pictogramId String?          @map("pictogram_id") @db.Uuid
+  pictogram   Pictogram?       @relation(fields: [pictogramId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@unique([ownerId, phraseId])
   @@unique([ownerId, pictogramId])
+  @@unique([ownerId, entryId])
   @@index([phraseId])
   @@index([pictogramId])
+  @@index([entryId])
+  @@index([ownerId, position, id])
   @@map("favorites")
 }
 

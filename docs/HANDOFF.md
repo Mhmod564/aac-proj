@@ -1,7 +1,6 @@
 # AAC Communication Platform handoff
 
-Phase 4 authentication and resource authorization were verified on 10 December 2026 on
-`develop`, following the published Phase 3 commit `cb956c2`. Phase 5 requires explicit approval.
+Phase 5 AAC core backend services were verified on 10 December 2026 on `develop`, starting from the published Phase 4 commit `8c3d969`. The server exposes 32 AAC operations. The React application is still the starter. Phase 6 awaits explicit approval. [AAC service contract](architecture/aac-services.md) · [OpenAPI](openapi/aac.json)
 
 ## 1. Project overview
 
@@ -14,14 +13,12 @@ authorized caregiver and therapist help, and allow basic communication offline.
 | --- | --- |
 | Browser | React 19, TypeScript 6, and Vite 8 at the repository root |
 | Server | Node 24, Express 5, TypeScript, Zod configuration validation, Helmet, and Pino in the `server/` modular monolith |
-| Data | PostgreSQL 17 in Compose, Prisma 7.10.1 with the `pg` adapter, and reviewed foundation and identity migrations |
+| Data | PostgreSQL 17 in Compose, Prisma 7.10.1 with the `pg` adapter, and reviewed foundation, identity and AAC services migrations |
 | Cache | Redis 7.4 in Compose through ioredis, optional at runtime and reserved for revisioned public catalog reads |
 | Delivery and tests | Docker Compose, Vite development serving, Nginx production serving, Vitest/Supertest, and SQL checks for PGlite and standalone PostgreSQL |
 
 The root and server have independent npm lockfiles. Browser code stays independent of
-Prisma and server configuration. For protected APIs, the planned boundaries are HTTP
-controllers, services that enforce policy and own transactions, and repositories that scope
-queries to the authorized subject. [Engineering instructions](../AGENTS.md) · [Database design](architecture/database.md)
+Prisma and server configuration. Protected HTTP routes call services that enforce policy in PostgreSQL transactions. Private queries include the authorized subject. [Engineering instructions](../AGENTS.md) · [Database design](architecture/database.md)
 
 ## 2. Development status
 
@@ -31,7 +28,8 @@ queries to the authorized subject. [Engineering instructions](../AGENTS.md) · [
 | Phase 2 · Database foundation | Complete in `eb42a29`. The Prisma model, SQL migration, and six PGlite integrity tests exist. All six tests passed during this handoff. |
 | Phase 3 · Infrastructure | Implemented in `b025da1`. Local checks passed in the first handoff. The 10 December 2026 closeout passed both live Compose configurations, PostgreSQL migration and concurrency, Redis outage and recovery, repeatable seeding, and backend integration. The verified fixes were published in `cb956c2`. |
 | Phase 4 · Identity and access | Implemented and verified. Eleven versioned operations cover registration, login, refresh, logout, recovery, current user, grant lifecycle, and scoped board metadata. See the Phase 4 results in Section 9. |
-| AAC product and design | Initial Figma design work is reported in the project brief. React AAC screens, full catalog and board editing APIs, product speech, and offline workflows remain pending. Later phase numbers are unspecified in the repository. |
+| Phase 5 · AAC core services | Verified. Boards, transactional tile edits and swaps, idempotent replay, multilingual catalog, saved phrases and ordered favorites have live PostgreSQL HTTP coverage. |
+| AAC product and design | Initial Figma work is reported in the brief. React AAC screens, product speech, licensed external symbols and device-side offline workflows remain pending. |
 
 The README links to the database guidance and authentication contract. See Section 9 for live evidence. [README](../README.md)
 
@@ -43,11 +41,12 @@ The README links to the database guidance and authentication contract. See Secti
   localization layer, and client integration remain pending. [App](../src/App.tsx) · [Vite configuration](../vite.config.ts)
 - **Backend.** Express serves `GET /health/live` and `GET /health/ready`. Readiness
   depends on PostgreSQL and drain state, and reports Redis separately. The DB probe checks
-  both successful migrations in the Prisma ledger and the board and session tables.
+  all three successful migrations in the Prisma ledger and the board and session tables.
   Responses carry an opaque request ID and `Cache-Control: no-store`. The request log
   records method, status, duration, and ID. The app implements centralized 404/500
   responses and graceful shutdown. The `/api/v1/auth` and `/api/v1/users` modules implement
   cookie sessions, account recovery, grant management, and scoped board access. [API contract](openapi/auth.json) · [React integration](architecture/authentication.md) · [App](../server/src/app.ts) · [Health routes](../server/src/modules/health/routes.ts) · [Startup](../server/src/main.ts)
+- **AAC API.** Guest routes serve the published catalog and a fixed Basics layout when seeded. Subject routes manage board lifecycle, tile operations and personal vocabulary. Phrases and favorites are owner-only. Locale changes preserve physical positions. The service guide covers payloads, access levels, fallback, synchronization and conflict handling. [AAC service contract](architecture/aac-services.md) · [OpenAPI](openapi/aac.json)
 - **PostgreSQL and Prisma.** The foundation models accounts, profiles, preferences, roles,
   grants, boards and tiles, categories and memberships, localized vocabulary, pictograms
   and provenance, phrases, favorites, and mutation receipts. The migration adds SQL-only
@@ -64,7 +63,7 @@ The README links to the database guidance and authentication contract. See Secti
   namespace, applies a configurable TTL (default 900 seconds), and falls back to the
   caller's primary loader on disabled cache, misses, invalid values, or connection failure.
   It supports explicit invalidation. Health and test paths use the wrapper. A public
-  catalog service still needs to supply the revision and loader. The Compose config lives
+  pictogram endpoint checks PostgreSQL publication and supplies a revision derived from pictogram and translation row versions. The Compose config lives
   in a root-owned directory readable by the Redis service so container restarts can
   regenerate it. [Cache adapter](../server/src/infrastructure/cache.ts)
 - **Docker.** The base Compose file defines frontend, backend, PostgreSQL, and Redis.
@@ -91,7 +90,7 @@ The README links to the database guidance and authentication contract. See Secti
   engineering docs and schema tooling), and `6a6fcb7` (React/Vite baseline, also local `main`).
 - Recheck the branch, commit, and worktree at the start of every session.
 - Work on `develop` only. Keep `main` and its history untouched. Never force-push.
-  Phase 4 delivery to `develop` was approved. Wait for explicit approval before Phase 5. [Engineering instructions](../AGENTS.md)
+  Phase 5 began from a clean worktree and matching local and remote `develop` at `8c3d969`. Locate the Phase 5 delivery with `git log -1 --oneline -- docs/openapi/aac.json` and compare local HEAD to GitHub. Wait for explicit approval before Phase 6. [Engineering instructions](../AGENTS.md)
 
 ## 5. Figma and approved visual direction
 
@@ -119,8 +118,7 @@ status comes from the brief. [AAC Figma design](https://www.figma.com/design/wQj
   Provide board editing with an alternative to drag and drop.
 - **Composition and favorites.** Let users select tiles to build, view, edit, clear, and
   speak a sentence. Use the localized spoken form when provided. Saving a phrase requires
-  an explicit action. Favorites target a pictogram or an explicitly saved phrase and
-  support idempotent membership.
+  an explicit action. The favorites API adds and orders vocabulary by stable entry ID. Existing pictogram and saved-phrase targets remain readable.
 - **Languages and accessibility.** Support Arabic and Hebrew RTL and English LTR. Keep UI
   locale, board vocabulary locale, speech locale, and board direction independently
   meaningful. Preserve spelling and diacritics and disclose translation fallback. Support
@@ -154,11 +152,11 @@ claiming offline speech for a given locale or device. [Preferences model](../ser
 
 | Area | Open work or finding |
 | --- | --- |
-| Existing WSL stack | The pre-existing `aacproj` Redis container was in a restart loop at the end of verification. The fixes were tested in separate Compose projects. The existing stack was outside the test scope, and applying the verified Redis configuration there awaits approval. |
+| Existing WSL stack | The pre-existing `aacproj` Redis container was in a restart loop at the end of Phase 3 verification. The fixes were tested in separate Compose projects. The existing stack was outside the test scope, and applying the verified Redis configuration there awaits approval. |
 | Deployment | Plan the single migration step and secrets injection for a deployed environment. Verify backup and restore, network exposure, and proxy logging before hosting private AAC APIs. Nginx access logging is disabled. Verify upstream proxy privacy before deployment. |
 | Identity and authorization | Wire the React screens to the documented API. Public registration excludes ADMIN. Trusted administrator provisioning and assisted recovery after loss of both factors need an operational process. |
-| AAC app and catalog | Finish category illustrations and visual refinements. Review Figma with access, select rights-cleared pictograms, and define publication and attribution rules. Build the actual UI, catalog, boards, editor, composer, phrases, and favorites. |
-| Speech and offline | Confirm provider and device coverage, voice category mapping, preview, and settings. Agree on trusted-device unlock, offline duration, and receipt retention. Implement packs, local speech, revision checks, replay, conflict handling, and logout cleanup. |
+| AAC app and catalog | Finish category illustrations and visual refinements. Review Figma with access, select rights-cleared pictograms, and define publication and attribution rules. Build the React board, editor, browser, composer, phrases and favorites screens against the Phase 5 contract. |
+| Speech and offline | Confirm provider and device coverage, voice category mapping, preview, and settings. Agree on trusted-device unlock and offline duration. Implement client packs, local speech, draft reconciliation, replay submission and logout cleanup against the verified backend. |
 
 ## 9. Phase verification
 
@@ -205,9 +203,25 @@ with Redis stopped. Production Nginx returned 401 for an anonymous private endpo
 validation and formatting, four existing HTTP tests, and six PGlite tests also passed.
 
 Use the browser contract for credential handling, offline recovery codes, and cross-tab
-refresh coordination. The existing public text vocabulary seed contains no approved
-public board. Private routes require authentication. Stop before Phase 5.
+refresh coordination. Phase 4 supplied the text vocabulary used by the Phase 5 starter.
 [React and security contract](architecture/authentication.md) · [OpenAPI](openapi/auth.json)
+
+### Phase 5 core services
+
+Verification used an isolated Ubuntu WSL development Compose project, real PostgreSQL, fresh databases, the `aac_app` runtime role and synthetic fixtures.
+
+| Check | Observed result |
+| --- | --- |
+| AAC HTTP integration and units | Six PostgreSQL HTTP cases and three unit cases passed with Redis online. All nine passed again with Redis stopped. Coverage includes simultaneous edits and duplicate submissions, rollback after a failed tile edit, stale revisions, swaps, scope checks, grant expiry/revocation and replay, multilingual fallback, publication withdrawal, phrases and favorites. |
+| Migration and legacy data | All three migrations deployed. The second deploy had no pending work. All ten live database checks passed, including a populated Phase 4 upgrade preserving legacy favorites and checking publication defaults and ownership constraints. Three ledger checksums matched. Schema parity covered 72 constraints, 67 indexes, 31 triggers and seven functions. |
+| Authentication and infrastructure regressions | All nine auth cases passed. The Redis hit, expiry, invalidation, outage and recovery drill passed. The packaged frontend proxy served the seeded Hebrew board while Redis was stopped. |
+| Local checks | Workspace lint, frontend and backend builds, backend type checking, Prisma validation and formatting, six PGlite cases and four HTTP health/configuration cases passed. Both OpenAPI documents validated. All 32 AAC methods and paths matched the mounted routers, and the generated contract reproduced exactly. |
+
+An intermediate run exposed a driver deprecation warning when Prisma read multiple related collections concurrently on a transaction connection. The catalog now batches pictograms separately. Both final AAC runs completed without that warning. The Phase 5 migration adds publication, category hierarchy, vocabulary kind and ordered vocabulary favorites. There are no dependency or Compose changes. [Migration](../server/prisma/migrations/20261210000200_aac_services/migration.sql) · [HTTP tests](../server/tests/aac.postgres.test.mjs)
+
+### Where the next session resumes
+
+Read the AAC service contract and OpenAPI alongside the Phase 4 identity contract. Confirm the active branch, clean worktree and matching remote commit. Wait for explicit Phase 6 approval. If the approved scope is ARASAAC integration, begin with the rights and attribution requirements and an idempotent provider import design. Verify that importing the same approved sample twice preserves entry IDs and tile positions, that unpublished assets stay private, and that provenance and locale fallback survive through the existing API. External assets and private offline downloads still require their respective rights or device policy decisions.
 
 ## 10. Verified commands
 
@@ -229,9 +243,11 @@ the repo's own locks.
 | Root in a Docker Compose shell | `docker compose -f compose.yaml -f compose.production.yaml config --quiet` | Merged production configuration passed static validation. |
 | Isolated WSL Compose project | `docker compose --progress plain up -d --build --wait --wait-timeout 120` | Development images built and all services reached healthy status. |
 | Isolated WSL Compose project | `docker compose -f compose.yaml -f compose.production.yaml --progress plain up -d --build --wait --wait-timeout 120` | Production images built and all services reached healthy status. |
-| Isolated WSL development project | `sh scripts/test-postgres.sh` | Deploy twice, status, ledger and catalog parity, and nine live tests passed. |
+| Isolated WSL development project | `sh scripts/test-postgres.sh` | Three migrations, repeat deploy and status, ledger checksums, catalog parity, upgrade and concurrency. All ten live cases passed. |
 | Isolated WSL development project | `docker compose exec -T backend node prisma/seed.mjs` | Passed twice with identical database results. |
-| Isolated WSL development project | `sh scripts/test-auth.sh` | Both migrations applied. Two unit and seven real-PostgreSQL HTTP tests passed. The script uses a fresh disposable database. |
+| Isolated WSL development project | `sh scripts/test-auth.sh` | All three migrations applied. Two unit and seven real-PostgreSQL HTTP tests passed. The script uses a fresh disposable database. |
+| Isolated WSL development project | `sh scripts/test-aac.sh` | Three units and six live AAC HTTP tests passed, both with and without Redis. Creates and drops its own database. |
+| Root, after a server build | `node server/scripts/openapi-aac.mjs --check` | Generated AAC contract matched the checked-in file. |
 | Isolated WSL development project | `sh scripts/test-redis.sh` | Cache hits, expiry, invalidation, outage fallback, and recovery passed. |
 
 The locked `prisma migrate deploy` and `prisma migrate status` invocations passed
@@ -248,7 +264,7 @@ creates and drops. Use both infrastructure drills on a disposable development st
   these rules. Apply a forward migration for repairs and never reset shared data.
 - Public catalog rows use a null owner. Private rows can reference public or same-owner
   records. Public rows can reference only public records. Ownership is immutable. The
-  future service must verify publication and actor permissions before reads or downloads.
+  AAC service checks publication and actor permissions before reads. Private downloads still depend on the device policy.
 - Only the owner controls grants. An enabled caregiver or therapist role requires a live,
   accepted grant for the subject and operation. VIEW allows board and supporting catalog
   reads. EDIT adds subject board and private catalog edits. Delegates have no grant,
@@ -263,5 +279,4 @@ creates and drops. Use both infrastructure drills on a disposable development st
 - Offline replay uses stable operation UUIDs, actor and subject scope, expected revisions,
   and keyed request digests. Apply the authorized edit, increment the revision, and
   finalize its receipt in one transaction. Keep stale drafts for explicit reapply or
-  discard, and reject expired operations. The 30-day retry horizon is proposed and
-  awaits the private device policy. [Ownership and synchronization](architecture/database.md) · [Engineering instructions](../AGENTS.md)
+  discard, and reject expired operations. The server accepts operations for 30 days and retains receipts for 31 days from issuance. Private device unlock and retention policy remain open. [Ownership and synchronization](architecture/database.md) · [Engineering instructions](../AGENTS.md)

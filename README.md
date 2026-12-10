@@ -4,7 +4,8 @@ This project is building a multilingual communication board for people who commu
 with pictograms, text, and speech. The React + TypeScript + Vite starter lives at the
 repository root. Phase 2 provides the PostgreSQL data model and its verification suite.
 Phase 3 added the Compose stack and Phase 4 added versioned authentication and resource access.
-The communication interface is planned. [Authentication and React contract](docs/architecture/authentication.md) · [Current handoff](docs/HANDOFF.md)
+Phase 5 adds board and tile editing, multilingual catalog services, explicitly saved phrases, and ordered favorites.
+The React communication interface is planned. [AAC services and React contract](docs/architecture/aac-services.md) · [AAC OpenAPI](docs/openapi/aac.json). [Authentication and React contract](docs/architecture/authentication.md) · [Current handoff](docs/HANDOFF.md)
 
 ## Database design
 
@@ -33,7 +34,7 @@ npm run schema:test
 The tests apply the checked-in SQL to a new in-memory PGlite database and exercise the
 constraints with synthetic records. These checks do not require database credentials.
 Use the migration SQL when provisioning PostgreSQL in the infrastructure phase.
-Prisma schema push alone omits the custom constraints and triggers. The standalone PostgreSQL, concurrency, and authentication checks run on a disposable
+Prisma schema push alone omits the custom constraints and triggers. The standalone PostgreSQL, concurrency, authentication and AAC business service checks run on a disposable
 Compose stack. See the verified commands in the handoff.
 
 ## Frontend

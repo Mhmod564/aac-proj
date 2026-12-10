@@ -3,7 +3,7 @@ import { SignJWT, jwtVerify } from 'jose'
 import { z } from 'zod'
 
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code) }
+  constructor(readonly status: number, readonly code: string, readonly currentRevision?: number) { super(code) }
 }
 export const unauthorized = () => new ApiError(401, 'UNAUTHENTICATED')
 export const missing = () => new ApiError(404, 'NOT_FOUND')

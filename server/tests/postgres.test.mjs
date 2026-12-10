@@ -9,6 +9,7 @@ const pool = testPool()
 after(() => pool.end())
 const migrationName = '20261209000100_aac_foundation'
 const authenticationSql = await readFile(new URL('../prisma/migrations/20261210000100_authentication/migration.sql', import.meta.url), 'utf8')
+const aacSql = await readFile(new URL('../prisma/migrations/20261210000200_aac_services/migration.sql', import.meta.url), 'utf8')
 const reviewed = await readFile(new URL('../prisma/migrations/' + migrationName + '/migration.sql', import.meta.url), 'utf8')
 
 // Use PostgreSQL's own deparser on both schemas so constraint and index definitions,
@@ -38,16 +39,21 @@ async function catalog(client, schema) {
 test('Prisma ledger and all database constraint, index and trigger definitions match the reviewed SQL', async t => {
   const client = await pool.connect()
   try {
-    const { rows } = await client.query('SELECT checksum, finished_at, rolled_back_at FROM public._prisma_migrations WHERE migration_name = $1', [migrationName])
-    assert.equal(rows.length, 1)
-    assert.ok(rows[0].finished_at)
-    assert.equal(rows[0].rolled_back_at, null)
-    assert.equal(rows[0].checksum, createHash('sha256').update(reviewed).digest('hex'))
+    const sqlByName = new Map([[migrationName,reviewed],['20261210000100_authentication',authenticationSql],
+      ['20261210000200_aac_services',aacSql]])
+    const { rows } = await client.query('SELECT migration_name, checksum, finished_at, rolled_back_at FROM public._prisma_migrations')
+    assert.equal(rows.length,sqlByName.size)
+    for (const row of rows) {
+      assert.ok(row.finished_at)
+      assert.equal(row.rolled_back_at,null)
+      assert.equal(row.checksum,createHash('sha256').update(sqlByName.get(row.migration_name)).digest('hex'))
+    }
     const deployed = await catalog(client, 'public')
     await client.query('CREATE SCHEMA aac_reference')
     await client.query('SET search_path TO aac_reference, pg_catalog')
     await client.query(reviewed)
     await client.query(authenticationSql)
+    await client.query(aacSql)
     const expected = await catalog(client, 'aac_reference')
     assert.deepEqual(deployed, expected)
     const counts = Object.groupBy(deployed, row => row.kind)
@@ -56,6 +62,36 @@ test('Prisma ledger and all database constraint, index and trigger definitions m
     // Catalog comparison changes the session search path.
     client.release(true)
   }
+})
+
+test('Phase 5 upgrades populated Phase 4 rows and enforces new ownership rules', async () => {
+  const client = await pool.connect()
+  try {
+    await client.query('CREATE SCHEMA upgrade_fixture')
+    await client.query('SET search_path TO upgrade_fixture, pg_catalog')
+    await client.query(reviewed)
+    await client.query(authenticationSql)
+    const owner = (await client.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id
+    const other = (await client.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id
+    const legacy = (await client.query("INSERT INTO phrases(owner_id,locale,text) VALUES ($1,'en','Synthetic') RETURNING id",[owner])).rows[0].id
+    await client.query('INSERT INTO favorites(owner_id,phrase_id) VALUES ($1,$2)',[owner,legacy])
+    const curated = 'a6b94808-c38d-4658-be37-aca057f4a581'
+    await client.query('INSERT INTO vocabulary_entries(id) VALUES ($1)',[curated])
+    const privateEntry = (await client.query('INSERT INTO vocabulary_entries(owner_id) VALUES ($1) RETURNING id',[other])).rows[0].id
+    const parent = (await client.query('INSERT INTO categories(owner_id) VALUES ($1) RETURNING id',[other])).rows[0].id
+    await client.query(aacSql)
+    assert.deepEqual((await client.query('SELECT entry_id,position,phrase_id FROM favorites')).rows,
+      [{entry_id:null,position:0,phrase_id:legacy}])
+    const lookup = async id => (await client.query('SELECT published,kind FROM vocabulary_entries WHERE id=$1',[id])).rows[0]
+    assert.deepEqual(await lookup(curated),{published:true,kind:'CORE'})
+    assert.deepEqual(await lookup(privateEntry),{published:false,kind:'FRINGE'})
+    for (const [sql,params] of [
+      ['INSERT INTO categories(owner_id,parent_id) VALUES ($1,$2)',[owner,parent]],
+      ['UPDATE categories SET parent_id=id WHERE id=$1',[parent]],
+      ['UPDATE vocabulary_entries SET published=true WHERE id=$1',[privateEntry]],
+      ['INSERT INTO favorites(owner_id,entry_id) VALUES ($1,$2)',[owner,privateEntry]],
+    ]) await assert.rejects(client.query(sql,params),{code:'23514'})
+  } finally { client.release(true) }
 })
 
 // Wait for the second backend to be blocked by the first before releasing the winner.
