@@ -1,4 +1,5 @@
 import { pino } from 'pino'
+import { authService } from './modules/auth/service.js'
 import { createApp } from './app.js'
 import { readConfig } from './config.js'
 import { connectDatabase } from './infrastructure/database.js'
@@ -9,7 +10,9 @@ const logger = pino({ level: config.LOG_LEVEL })
 const database = connectDatabase(config.DATABASE_URL)
 const cache = openCatalogCache(config.REDIS_URL, config.CACHE_TTL_SECONDS, logger)
 let draining = false
-const app = createApp({ database: database.ready, cache: cache.status, draining: () => draining }, logger)
+const app = createApp({ database: database.ready, cache: cache.status, draining: () => draining }, logger, {
+  service: authService(database.prisma, config.AUTH_SECRET), origin: config.APP_ORIGIN,
+})
 const server = app.listen(config.PORT, '0.0.0.0', () => logger.info({ port: config.PORT }, 'Backend listening'))
 server.requestTimeout = 15000
 server.headersTimeout = 10000

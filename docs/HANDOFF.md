@@ -1,8 +1,7 @@
 # AAC Communication Platform handoff
 
-Updated on 10 December 2026 at `ded9911` on `develop`, with the Phase 3 fixes in the
-working tree. Phase 2 is complete. Phase 3 local and live infrastructure verification
-passed in Ubuntu WSL. The changes are ready for review and await approval.
+Phase 4 authentication and resource authorization were verified on 10 December 2026 on
+`develop`, following the published Phase 3 commit `cb956c2`. Phase 5 requires explicit approval.
 
 ## 1. Project overview
 
@@ -15,7 +14,7 @@ authorized caregiver and therapist help, and allow basic communication offline.
 | --- | --- |
 | Browser | React 19, TypeScript 6, and Vite 8 at the repository root |
 | Server | Node 24, Express 5, TypeScript, Zod configuration validation, Helmet, and Pino in the `server/` modular monolith |
-| Data | PostgreSQL 17 in Compose, Prisma 7.10.1 with the `pg` adapter, and a reviewed SQL migration |
+| Data | PostgreSQL 17 in Compose, Prisma 7.10.1 with the `pg` adapter, and reviewed foundation and identity migrations |
 | Cache | Redis 7.4 in Compose through ioredis, optional at runtime and reserved for revisioned public catalog reads |
 | Delivery and tests | Docker Compose, Vite development serving, Nginx production serving, Vitest/Supertest, and SQL checks for PGlite and standalone PostgreSQL |
 
@@ -30,12 +29,11 @@ queries to the authorized subject. [Engineering instructions](../AGENTS.md) · [
 | --- | --- |
 | Initial repository setup | Complete as a baseline. The React/Vite starter, server schema tooling, and architecture notes are in history. |
 | Phase 2 · Database foundation | Complete in `eb42a29`. The Prisma model, SQL migration, and six PGlite integrity tests exist. All six tests passed during this handoff. |
-| Phase 3 · Infrastructure | Implemented in `b025da1`. Local checks passed in the first handoff. The 10 December 2026 closeout passed both live Compose configurations, PostgreSQL migration and concurrency, Redis outage and recovery, repeatable seeding, and backend integration. Three fixes await approval. |
-| Phase 4 · Identity and access | Pending. Login identities, password hashes, refresh token families, recovery, and account provisioning are assigned to Phase 4. The schema already has account IDs, role assignments, and structural grants. |
-| AAC product and design | Initial Figma design work is reported in the project brief. React AAC screens, catalog and board APIs, product speech, and offline workflows remain pending. Later phase numbers are unspecified in the repository. |
+| Phase 3 · Infrastructure | Implemented in `b025da1`. Local checks passed in the first handoff. The 10 December 2026 closeout passed both live Compose configurations, PostgreSQL migration and concurrency, Redis outage and recovery, repeatable seeding, and backend integration. The verified fixes were published in `cb956c2`. |
+| Phase 4 · Identity and access | Implemented and verified. Eleven versioned operations cover registration, login, refresh, logout, recovery, current user, grant lifecycle, and scoped board metadata. See the Phase 4 results in Section 9. |
+| AAC product and design | Initial Figma design work is reported in the project brief. React AAC screens, full catalog and board editing APIs, product speech, and offline workflows remain pending. Later phase numbers are unspecified in the repository. |
 
-The README reflects the Phase 2 snapshot. Use it for its existing database guidance
-and use the checks below for the current Phase 3 evidence. [README](../README.md)
+The README links to the database guidance and authentication contract. See Section 9 for live evidence. [README](../README.md)
 
 ## 3. Existing implementation
 
@@ -45,11 +43,11 @@ and use the checks below for the current Phase 3 evidence. [README](../README.md
   localization layer, and client integration remain pending. [App](../src/App.tsx) · [Vite configuration](../vite.config.ts)
 - **Backend.** Express serves `GET /health/live` and `GET /health/ready`. Readiness
   depends on PostgreSQL and drain state, and reports Redis separately. The DB probe checks
-  for a successful foundation migration in the Prisma ledger and for the board table.
+  both successful migrations in the Prisma ledger and the board and session tables.
   Responses carry an opaque request ID and `Cache-Control: no-store`. The request log
   records method, status, duration, and ID. The app implements centralized 404/500
-  responses and graceful shutdown. Domain routes under `/api/v1`, authentication,
-  and actor-level authorization remain pending. [App](../server/src/app.ts) · [Health routes](../server/src/modules/health/routes.ts) · [Startup](../server/src/main.ts)
+  responses and graceful shutdown. The `/api/v1/auth` and `/api/v1/users` modules implement
+  cookie sessions, account recovery, grant management, and scoped board access. [API contract](openapi/auth.json) · [React integration](architecture/authentication.md) · [App](../server/src/app.ts) · [Health routes](../server/src/modules/health/routes.ts) · [Startup](../server/src/main.ts)
 - **PostgreSQL and Prisma.** The foundation models accounts, profiles, preferences, roles,
   grants, boards and tiles, categories and memberships, localized vocabulary, pictograms
   and provenance, phrases, favorites, and mutation receipts. The migration adds SQL-only
@@ -87,16 +85,13 @@ and use the checks below for the current Phase 3 evidence. [README](../README.md
 
 ## 4. Git status and delivery rules
 
-- `develop` was clean at `ded991134114842b2a428df5b47beeb174a85092` (`handoff commit file`,
-  10 December 2026). Local `origin/develop` pointed to `b025da1` (`second commit`,
-  9 December 2026), so the local branch was one commit ahead.
+- Before Phase 4, GitHub `develop` was fast-forwarded to `cb956c2` and its SHA verified.
+  This includes the handoff at `ded9911` and the Phase 3 closeout.
 - Earlier commits are `eb42a29` (Phase 2 schema and integrity checks), `d8d17e1` (initial
   engineering docs and schema tooling), and `6a6fcb7` (React/Vite baseline, also local `main`).
-- The closeout leaves three fixes and this handoff update uncommitted on `develop`.
-  Recheck the branch, commit, and worktree at the start of every session.
+- Recheck the branch, commit, and worktree at the start of every session.
 - Work on `develop` only. Keep `main` and its history untouched. Never force-push.
-  Wait for explicit approval before committing or pushing the closeout or beginning
-  Phase 4. [Engineering instructions](../AGENTS.md)
+  Phase 4 delivery to `develop` was approved. Wait for explicit approval before Phase 5. [Engineering instructions](../AGENTS.md)
 
 ## 5. Figma and approved visual direction
 
@@ -160,12 +155,14 @@ claiming offline speech for a given locale or device. [Preferences model](../ser
 | Area | Open work or finding |
 | --- | --- |
 | Existing WSL stack | The pre-existing `aacproj` Redis container was in a restart loop at the end of verification. The fixes were tested in separate Compose projects. The existing stack was outside the test scope, and applying the verified Redis configuration there awaits approval. |
-| Deployment | Plan the single migration step and secrets injection for a deployed environment. Verify backup and restore, network exposure, and proxy logging before hosting private AAC APIs. The current Nginx configuration has no AAC-specific access logging policy. |
-| Identity and authorization | Confirm the identity, session rotation, recovery, and provisioning design. Build authenticated owner and delegate policies and test grant lifecycle, subject isolation, and admin boundaries. |
+| Deployment | Plan the single migration step and secrets injection for a deployed environment. Verify backup and restore, network exposure, and proxy logging before hosting private AAC APIs. Nginx access logging is disabled. Verify upstream proxy privacy before deployment. |
+| Identity and authorization | Wire the React screens to the documented API. Public registration excludes ADMIN. Trusted administrator provisioning and assisted recovery after loss of both factors need an operational process. |
 | AAC app and catalog | Finish category illustrations and visual refinements. Review Figma with access, select rights-cleared pictograms, and define publication and attribution rules. Build the actual UI, catalog, boards, editor, composer, phrases, and favorites. |
 | Speech and offline | Confirm provider and device coverage, voice category mapping, preview, and settings. Agree on trusted-device unlock, offline duration, and receipt retention. Implement packs, local speech, revision checks, replay, conflict handling, and logout cleanup. |
 
-## 9. Phase 3 acceptance and approval
+## 9. Phase verification
+
+### Phase 3 infrastructure
 
 Live verification passed on 10 December 2026 using Ubuntu 24.04 under WSL, Docker Engine
 29.1.3, Compose 2.40.3, Node 24.24.0, PostgreSQL 17.12, Redis 7.4.12, Prisma 7.10.1, and
@@ -191,10 +188,26 @@ proxying a request. Targeted ESLint and Git whitespace checks passed for the cha
 The disposable Compose projects, volumes, and temporary files were removed.
 [PostgreSQL test](../server/tests/postgres.test.mjs) · [Compose](../compose.yaml) · [Nginx](../deploy/frontend.conf)
 
-**Approval gate.** The next session should check `develop` and review the closeout diff.
-Wait for approval before committing or pushing the changes or starting Phase 4. The
-one-shot migration runner, deployment secret handling, and backup/restore rehearsal in
-Section 8 remain deployment work.
+### Phase 4 authentication and authorization
+
+Both migrations deployed to fresh PostgreSQL in Ubuntu WSL. A second deploy found
+nothing pending. The nine live schema and concurrency checks passed, including parity
+for 66 constraints, 62 indexes, 29 triggers, and five functions. The foundation migration
+and the existing owner and grant relationships were preserved.
+
+The Phase 4 suite passed two cryptographic unit tests and seven HTTP integration tests
+against real PostgreSQL as `aac_app`. Coverage includes invalid credentials, CSRF and
+CORS, concurrent refresh reuse, independent sessions, logout, absolute expiry, one-time
+password recovery, throttling, and owner, caregiver, therapist, and administrator boundaries.
+The packaged API passed login, refresh, and replay revocation through the frontend proxy
+with Redis stopped. Production Nginx returned 401 for an anonymous private endpoint and
+200 for readiness. Lint, frontend and server builds, server type checking, schema
+validation and formatting, four existing HTTP tests, and six PGlite tests also passed.
+
+Use the browser contract for credential handling, offline recovery codes, and cross-tab
+refresh coordination. The existing public text vocabulary seed contains no approved
+public board. Private routes require authentication. Stop before Phase 5.
+[React and security contract](architecture/authentication.md) · [OpenAPI](openapi/auth.json)
 
 ## 10. Verified commands
 
@@ -211,13 +224,14 @@ the repo's own locks.
 | `server/` | `npm test` | Passed 4 Vitest/Supertest cases covering HTTP health, log redaction, config bounds, and disabled-cache fallback. |
 | `server/` | `npm run schema:validate` and `npm run schema:check-format` | Passed with the locked Prisma CLI. |
 | `server/` | `npm run schema:test` | Passed 6 cases in PGlite. It applies the checked-in migration there without DB credentials. |
-| Root | `node scripts/setup-env.mjs` | Passed with an existing local `.env`, which it reused without overwriting. |
+| Root | `node scripts/setup-env.mjs` | Creates local secrets and upgrades a legacy file with the missing authentication key. |
 | Root in a Docker Compose shell | `docker compose config --quiet` | Development configuration passed static validation. |
 | Root in a Docker Compose shell | `docker compose -f compose.yaml -f compose.production.yaml config --quiet` | Merged production configuration passed static validation. |
 | Isolated WSL Compose project | `docker compose --progress plain up -d --build --wait --wait-timeout 120` | Development images built and all services reached healthy status. |
 | Isolated WSL Compose project | `docker compose -f compose.yaml -f compose.production.yaml --progress plain up -d --build --wait --wait-timeout 120` | Production images built and all services reached healthy status. |
 | Isolated WSL development project | `sh scripts/test-postgres.sh` | Deploy twice, status, ledger and catalog parity, and nine live tests passed. |
 | Isolated WSL development project | `docker compose exec -T backend node prisma/seed.mjs` | Passed twice with identical database results. |
+| Isolated WSL development project | `sh scripts/test-auth.sh` | Both migrations applied. Two unit and seven real-PostgreSQL HTTP tests passed. The script uses a fresh disposable database. |
 | Isolated WSL development project | `sh scripts/test-redis.sh` | Cache hits, expiry, invalidation, outage fallback, and recovery passed. |
 
 The locked `prisma migrate deploy` and `prisma migrate status` invocations passed

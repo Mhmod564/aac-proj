@@ -37,6 +37,8 @@ enum Theme {
 }
 
 model User {
+  loginIdentity     LoginIdentity?
+  authSessions      AuthSession[]
   id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   profile           UserProfile?
   preferences       UserPreference?
@@ -319,4 +321,49 @@ model MutationReceipt {
   @@index([expiresAt])
   @@index([subjectId])
   @@map("mutation_receipts")
+}
+
+model LoginIdentity {
+  id             String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId         String @unique @map("user_id") @db.Uuid
+  user           User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  username       String @unique @db.VarChar(64)
+  passwordHash   String @map("password_hash")
+  recoveryDigest String @map("recovery_digest") @db.Char(64)
+
+  @@map("login_identities")
+}
+
+model AuthSession {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId        String         @map("user_id") @db.Uuid
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt     DateTime       @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime?      @map("revoked_at") @db.Timestamptz(3)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+model RefreshToken {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId  String      @map("session_id") @db.Uuid
+  session    AuthSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  digest     String      @unique @db.Char(64)
+  consumedAt DateTime?   @map("consumed_at") @db.Timestamptz(3)
+
+  @@index([sessionId])
+  @@map("refresh_tokens")
+}
+
+model AuthRateLimit {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bucket    String   @unique @db.Char(64)
+  hits      Int
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("auth_rate_limits")
 }

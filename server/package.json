@@ -10,6 +10,7 @@
     "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "start": "node dist/src/main.js",
     "test": "vitest run tests/http.test.mjs",
+    "test:auth": "node --test tests/auth.unit.test.mjs tests/auth.postgres.test.mjs",
     "test:postgres": "node --test tests/postgres.test.mjs"
   },
   "devDependencies": {
@@ -32,6 +33,7 @@
     "express": "5.3.0",
     "helmet": "8.3.1",
     "ioredis": "5.11.1",
+    "jose": "6.3.1",
     "pg": "8.23.1",
     "pino": "10.4.0",
     "prisma": "7.10.1",

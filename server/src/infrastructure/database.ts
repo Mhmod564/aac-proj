@@ -15,6 +15,9 @@ export function connectDatabase(url: string) {
       SELECT EXISTS (SELECT 1 FROM public._prisma_migrations
         WHERE migration_name = '20261209000100_aac_foundation'
         AND finished_at IS NOT NULL AND rolled_back_at IS NULL)
+        AND EXISTS (SELECT 1 FROM public._prisma_migrations WHERE migration_name = '20261210000100_authentication'
+          AND finished_at IS NOT NULL AND rolled_back_at IS NULL)
+        AND to_regclass('public.auth_sessions') IS NOT NULL
         AND to_regclass('public.communication_boards') IS NOT NULL AS migrated`
     return row?.migrated === true
   }

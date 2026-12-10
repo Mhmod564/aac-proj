@@ -29,7 +29,7 @@ it('uses opaque request IDs and excludes URL contents and errors from responses 
 })
 
 it('reports invalid configuration by field name and supplies bounded defaults', () => {
-  const valid = readConfig({ DATABASE_URL: 'postgresql://localhost/aac' })
+  const valid = readConfig({ DATABASE_URL: 'postgresql://localhost/aac', AUTH_SECRET: '1'.repeat(64), APP_ORIGIN: 'https://aac.example' })
   expect(valid.PORT).toBe(3000)
   expect(() => readConfig({ DATABASE_URL: 'private-marker', PORT: '0' })).toThrow('PORT')
   expect(() => readConfig({ DATABASE_URL: 'private-marker' })).toThrow('DATABASE_URL')

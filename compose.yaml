@@ -27,6 +27,8 @@ services:
       context: ./server
       target: development
     environment:
+      AUTH_SECRET: ${AUTH_SECRET:?run node scripts/setup-env.mjs}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:${FRONTEND_PORT:-5173}}
       DATABASE_URL: postgresql://aac_app:${APP_DB_PASSWORD:?generate .env}@postgres:5432/aac
       MIGRATION_DATABASE_URL: postgresql://aac_migrate:${MIGRATION_PASSWORD:?generate .env}@postgres:5432/aac
       REDIS_URL: redis://:${REDIS_PASSWORD:?generate .env}@redis:6379/0

@@ -3,15 +3,16 @@
 This project is building a multilingual communication board for people who communicate
 with pictograms, text, and speech. The React + TypeScript + Vite starter lives at the
 repository root. Phase 2 provides the PostgreSQL data model and its verification suite.
-Backend infrastructure and the communication interface are planned for later phases.
+Phase 3 added the Compose stack and Phase 4 added versioned authentication and resource access.
+The communication interface is planned. [Authentication and React contract](docs/architecture/authentication.md) · [Current handoff](docs/HANDOFF.md)
 
 ## Database design
 
 A board belongs to one person and contains tiles at fixed physical coordinates. Tiles
 reference vocabulary entries with Arabic, Hebrew, and English translations and optional
 pictograms. A grant links an AAC user to a caregiver or therapist role assignment.
-The database enforces structural ownership. The future API must check the authenticated
-actor and live grant for each protected operation.
+The database enforces structural ownership. The protected board API checks the authenticated
+actor and live grant within its database transaction.
 
 - [Schema](server/prisma/schema.prisma) and [initial migration](server/prisma/migrations/20261209000100_aac_foundation/migration.sql)
 - [Ownership, privacy and offline synchronization](docs/architecture/database.md)
@@ -32,8 +33,8 @@ npm run schema:test
 The tests apply the checked-in SQL to a new in-memory PGlite database and exercise the
 constraints with synthetic records. These checks do not require database credentials.
 Use the migration SQL when provisioning PostgreSQL in the infrastructure phase.
-Prisma schema push alone omits the custom constraints and triggers. A standalone server
-test for concurrent transactions and migration deployment remains part of Phase 3.
+Prisma schema push alone omits the custom constraints and triggers. The standalone PostgreSQL, concurrency, and authentication checks run on a disposable
+Compose stack. See the verified commands in the handoff.
 
 ## Frontend
 

@@ -8,6 +8,7 @@ import { testPool } from './standalone.mjs'
 const pool = testPool()
 after(() => pool.end())
 const migrationName = '20261209000100_aac_foundation'
+const authenticationSql = await readFile(new URL('../prisma/migrations/20261210000100_authentication/migration.sql', import.meta.url), 'utf8')
 const reviewed = await readFile(new URL('../prisma/migrations/' + migrationName + '/migration.sql', import.meta.url), 'utf8')
 
 // Use PostgreSQL's own deparser on both schemas so constraint and index definitions,
@@ -46,6 +47,7 @@ test('Prisma ledger and all database constraint, index and trigger definitions m
     await client.query('CREATE SCHEMA aac_reference')
     await client.query('SET search_path TO aac_reference, pg_catalog')
     await client.query(reviewed)
+    await client.query(authenticationSql)
     const expected = await catalog(client, 'aac_reference')
     assert.deepEqual(deployed, expected)
     const counts = Object.groupBy(deployed, row => row.kind)

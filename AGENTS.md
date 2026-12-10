@@ -19,7 +19,7 @@ Update the handoff after each completed development phase.
 Keep the React, TypeScript, and Vite frontend at the project root.
 Keep the Node modular monolith and its package lock under server/.
 Keep browser modules independent of Prisma and server configuration.
-Future Express controllers translate HTTP, services enforce policy and own transactions,
+Express controllers translate HTTP, services enforce policy and own transactions,
 and repositories scope reads and writes to the authorized subject.
 Use camelCase for TypeScript and Prisma fields, PascalCase for models and types,
 and snake_case for PostgreSQL tables and columns.
@@ -49,7 +49,9 @@ Support Arabic and Hebrew RTL and English LTR, keyboard and touch operation,
 visible focus, adjustable targets, and a non-drag board editor.
 Design downloaded boards to compose, display, and speak locally with installed voices.
 Protect private offline storage, clear it on logout, and preserve unresolved drafts.
-Use /api/v1, explicit DTOs, bounded inputs, and centralized errors when API work begins.
+Use /api/v1, explicit DTOs, bounded inputs, and centralized errors.
+Read docs/architecture/authentication.md for protected routes. Keep its OpenAPI contract
+in sync and run scripts/test-auth.sh on a disposable development stack for identity changes.
 Use existing package scripts and verify commands before adding them to documentation.
 Run relevant tests, lint, type checks, and phase-specific verification.
 Report changed files, verification evidence, and remaining issues at each phase end.

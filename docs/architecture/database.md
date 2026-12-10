@@ -1,5 +1,9 @@
 # Phase 2 database design
 
+Phase 4 adds a separate identity migration and implements protected board metadata and
+grant operations. This document records the Phase 2 foundation and synchronization design.
+[Authentication architecture](authentication.md)
+
 ## Data boundary
 
 PostgreSQL owns durable state. Prisma describes the relational model. The reviewed SQL
